@@ -73,7 +73,7 @@ export default function Landing() {
                   התחבר עם חשבון הרפליט שלך להתחיל לעבוד
                 </p>
                 <Button 
-                  onClick={() => window.location.href = '/api/login'}
+                  onClick={() => window.location.href = '/login'}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg"
                   data-testid="button-login"
                 >

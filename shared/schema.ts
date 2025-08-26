@@ -25,14 +25,14 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-// User storage table (required for Replit Auth)
+// User storage table
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
-  firstName: varchar("first_name"),
-  lastName: varchar("last_name"),
-  profileImageUrl: varchar("profile_image_url"),
+  username: varchar("username", { length: 50 }).unique().notNull(),
+  password: varchar("password", { length: 255 }).notNull(), // hashed password
+  fullName: varchar("full_name", { length: 255 }),
   role: varchar("role").notNull().default("user"), // 'admin' or 'user'
+  isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -224,6 +224,11 @@ export const insertUserSchema = createInsertSchema(users).omit({
   updatedAt: true,
 });
 
+export const loginSchema = z.object({
+  username: z.string().min(1, "שם משתמש נדרש"),
+  password: z.string().min(1, "סיסמה נדרשת"),
+});
+
 export const insertRegionSchema = createInsertSchema(regions).omit({
   id: true,
   createdAt: true,
@@ -258,8 +263,9 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
 });
 
 // Types
-export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type LoginData = z.infer<typeof loginSchema>;
 export type Region = typeof regions.$inferSelect;
 export type SubRegion = typeof subRegions.$inferSelect;
 export type Settlement = typeof settlements.$inferSelect;

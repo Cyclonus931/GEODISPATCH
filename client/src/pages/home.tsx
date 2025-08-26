@@ -44,28 +44,27 @@ export default function Home() {
               
               {/* User Info */}
               <div className="flex items-center gap-2">
-                {user?.profileImageUrl ? (
-                  <img 
-                    src={user.profileImageUrl} 
-                    alt="תמונת פרופיל" 
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
-                    <span className="text-white text-sm font-bold">
-                      {user?.firstName?.[0] || user?.email?.[0] || 'M'}
-                    </span>
-                  </div>
-                )}
+                <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
+                  <span className="text-white text-sm font-bold">
+                    {user?.fullName?.[0] || user?.username?.[0] || 'M'}
+                  </span>
+                </div>
                 <span className="text-sm font-medium">
-                  {user?.firstName || user?.email}
+                  {user?.fullName || user?.username}
                 </span>
               </div>
 
               {/* Logout Button */}
               <Button 
                 variant="ghost" 
-                onClick={() => window.location.href = '/api/logout'}
+                onClick={async () => {
+                  try {
+                    await fetch('/api/auth/logout', { method: 'POST' });
+                    window.location.href = '/';
+                  } catch (error) {
+                    window.location.href = '/';
+                  }
+                }}
                 data-testid="button-logout"
               >
                 <i className="fas fa-sign-out-alt mr-2"></i>

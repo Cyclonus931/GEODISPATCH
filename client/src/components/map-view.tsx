@@ -14,8 +14,8 @@ import { Settlement, SubRegion, Region } from "@shared/schema";
 
 export default function MapView() {
   const { user } = useAuth();
-  const [selectedRegion, setSelectedRegion] = useState<string>("");
-  const [selectedSubRegion, setSelectedSubRegion] = useState<string>("");
+  const [selectedRegion, setSelectedRegion] = useState<string>("all");
+  const [selectedSubRegion, setSelectedSubRegion] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedSettlement, setSelectedSettlement] = useState<Settlement | null>(null);
 
@@ -81,7 +81,7 @@ export default function MapView() {
                   <SelectValue placeholder="כל האזורים" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">כל האזורים</SelectItem>
+                  <SelectItem value="all">כל האזורים</SelectItem>
                   {regions?.map((region: any) => (
                     <SelectItem key={region.id} value={region.id}>
                       {region.nameHebrew}
@@ -98,7 +98,7 @@ export default function MapView() {
                   <SelectValue placeholder="כל תתי האזורים" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">כל תתי האזורים</SelectItem>
+                  <SelectItem value="all">כל תתי האזורים</SelectItem>
                   {subRegions?.map((subRegion: SubRegion) => (
                     <SelectItem key={subRegion.id} value={subRegion.id}>
                       {subRegion.nameHebrew}

@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated, isAdmin, hashPassword, comparePassword } from "./auth";
+import { loginSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema } from "@shared/schema";
 import * as XLSX from 'xlsx';
@@ -11,29 +12,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
 
   // Auth routes
+  app.post('/api/auth/login', async (req: any, res) => {
+    try {
+      const result = loginSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ message: "נתונים לא תקינים" });
+      }
+
+      const { username, password } = result.data;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user || !user.isActive) {
+        return res.status(401).json({ message: "שם משתמש או סיסמה שגויים" });
+      }
+
+      const isValidPassword = await comparePassword(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "שם משתמש או סיסמה שגויים" });
+      }
+
+      req.session.userId = user.id;
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ message: "שגיאה בהתחברות" });
+    }
+  });
+
+  app.post('/api/auth/logout', (req: any, res) => {
+    req.session.destroy((err: any) => {
+      if (err) {
+        return res.status(500).json({ message: "שגיאה בהתנתקות" });
+      }
+      res.json({ message: "התנתקת בהצלחה" });
+    });
+  });
+
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json(user);
+      const { password: _, ...userWithoutPassword } = req.user;
+      res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
   });
 
-  // Admin middleware
-  const isAdmin = async (req: any, res: any, next: any) => {
-    try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      if (!user || user.role !== 'admin') {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-      next();
-    } catch (error) {
-      res.status(500).json({ message: "Authorization error" });
+  // Admin middleware for routes
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({ message: "Admin access required" });
     }
+    next();
   };
 
   // Region routes
@@ -96,13 +127,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/settlements', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post('/api/settlements', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertSettlementSchema.parse(req.body);
       const settlement = await storage.createSettlement(validatedData);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'CREATE_SETTLEMENT', 'settlement', settlement.id);
+      await storage.logActivity(req.user.id, 'CREATE_SETTLEMENT', 'settlement', settlement.id);
       
       res.json(settlement);
     } catch (error) {
@@ -111,13 +142,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/settlements/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.put('/api/settlements/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertSettlementSchema.partial().parse(req.body);
       const settlement = await storage.updateSettlement(req.params.id, validatedData);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'UPDATE_SETTLEMENT', 'settlement', settlement.id);
+      await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT', 'settlement', settlement.id);
       
       res.json(settlement);
     } catch (error) {
@@ -126,12 +157,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/settlements/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.delete('/api/settlements/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.deleteSettlement(req.params.id);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'DELETE_SETTLEMENT', 'settlement', req.params.id);
+      await storage.logActivity(req.user.id, 'DELETE_SETTLEMENT', 'settlement', req.params.id);
       
       res.json({ message: "Settlement deleted successfully" });
     } catch (error) {
@@ -141,7 +172,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Excel upload (Admin only)
-  app.post('/api/upload/settlements', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post('/api/upload/settlements', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       if (!req.body.fileData) {
         return res.status(400).json({ message: "No file data provided" });
@@ -177,7 +208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: settlements.length });
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: settlements.length });
 
       res.json({ message: `Successfully processed ${settlements.length} settlements`, count: settlements.length });
     } catch (error) {
@@ -200,13 +231,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/contractors', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post('/api/contractors', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertContractorSchema.parse(req.body);
       const contractor = await storage.createContractor(validatedData);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'CREATE_CONTRACTOR', 'contractor', contractor.id);
+      await storage.logActivity(req.user.id, 'CREATE_CONTRACTOR', 'contractor', contractor.id);
       
       res.json(contractor);
     } catch (error) {
@@ -215,13 +246,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/contractors/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.put('/api/contractors/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertContractorSchema.partial().parse(req.body);
       const contractor = await storage.updateContractor(req.params.id, validatedData);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'UPDATE_CONTRACTOR', 'contractor', contractor.id);
+      await storage.logActivity(req.user.id, 'UPDATE_CONTRACTOR', 'contractor', contractor.id);
       
       res.json(contractor);
     } catch (error) {
@@ -230,12 +261,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/contractors/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.delete('/api/contractors/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.deleteContractor(req.params.id);
       
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'DELETE_CONTRACTOR', 'contractor', req.params.id);
+      await storage.logActivity(req.user.id, 'DELETE_CONTRACTOR', 'contractor', req.params.id);
       
       res.json({ message: "Contractor deleted successfully" });
     } catch (error) {
