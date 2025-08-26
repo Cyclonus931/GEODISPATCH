@@ -77,12 +77,12 @@ export default function ManagementView() {
 
   const { data: currentSettings } = useQuery({
     queryKey: ['/api/system-settings'],
-    onSuccess: (data) => {
-      if (data) {
-        setSystemSettings(prev => ({ ...prev, ...data }));
-      }
-    }
   });
+
+  // Update local state when data is fetched
+  if (currentSettings && Object.keys(currentSettings).length > 0) {
+    setSystemSettings(prev => ({ ...prev, ...currentSettings }));
+  }
 
   const createContractorMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -186,10 +186,10 @@ export default function ManagementView() {
   });
 
   const systemSettingsMutation = useMutation({
-    mutationFn: (settings: any) => apiRequest('/api/system-settings', {
-      method: 'PUT',
-      body: JSON.stringify(settings),
-    }),
+    mutationFn: async (settings: any) => {
+      const response = await apiRequest('PUT', '/api/system-settings', settings);
+      return response.json();
+    },
     onSuccess: () => {
       toast({
         title: "הצלחה",
