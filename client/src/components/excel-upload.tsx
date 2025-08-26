@@ -2,32 +2,48 @@ import { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function ExcelUpload() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [uploadType, setUploadType] = useState<string>('settlements');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const uploadMutation = useMutation({
     mutationFn: async (fileData: string) => {
-      const response = await apiRequest('POST', '/api/upload/settlements', {
+      const endpoint = `/api/upload/${uploadType}`;
+      const response = await apiRequest('POST', endpoint, {
         fileData
       });
       return response.json();
     },
     onSuccess: (data) => {
+      const typeLabels = {
+        settlements: 'יישובים',
+        contractors: 'קבלנים', 
+        'fault-types': 'סוגי פק"עות'
+      };
+      
       toast({
         title: "העלאה הושלמה בהצלחה",
-        description: `עובדו ${data.count} יישובים`,
+        description: `עובדו ${data.count} ${typeLabels[uploadType as keyof typeof typeLabels]}`,
         variant: "default",
       });
       setFile(null);
-      // Refresh settlements data
-      queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
+      
+      // Refresh relevant data
+      if (uploadType === 'settlements') {
+        queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
+      } else if (uploadType === 'contractors') {
+        queryClient.invalidateQueries({ queryKey: ['/api/contractors'] });
+      } else if (uploadType === 'fault-types') {
+        queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
+      }
     },
     onError: (error) => {
       toast({
@@ -148,6 +164,23 @@ export default function ExcelUpload() {
               </Button>
             </div>
 
+            {/* Upload Type Selection */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                סוג הקובץ להעלאה
+              </label>
+              <Select value={uploadType} onValueChange={setUploadType}>
+                <SelectTrigger data-testid="select-upload-type">
+                  <SelectValue placeholder="בחר סוג קובץ" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="settlements">יישובים</SelectItem>
+                  <SelectItem value="contractors">קבלנים</SelectItem>
+                  <SelectItem value="fault-types">סוגי פק"עות</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <Button
               onClick={handleUpload}
               disabled={uploadMutation.isPending}
@@ -171,7 +204,15 @@ export default function ExcelUpload() {
 
         <div className="mt-4 text-xs text-gray-500">
           <p className="font-medium mb-1">עמודות נדרשות בקובץ Excel:</p>
-          <p>יישוב, אזור, תת-אזור, כתובת, קואורדינטות, ימי הגעה, קבלן 1, קבלן 2, סלוטים</p>
+          {uploadType === 'settlements' && (
+            <p>יישוב, אזור, תת-אזור, כתובת, קואורדינטות, ימי הגעה, סלוטים</p>
+          )}
+          {uploadType === 'contractors' && (
+            <p>שם קבלן, דוא"ל, טלפון, אזור, עדיפות, שעות עבודה, מקסימום נסיעה, התמחויות</p>
+          )}
+          {uploadType === 'fault-types' && (
+            <p>שם בעברית, שם באנגלית, משך זמן, SLA ימים, תיאור</p>
+          )}
         </div>
       </CardContent>
     </Card>

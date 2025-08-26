@@ -183,17 +183,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(worksheet);
 
+      // Get existing regions and sub-regions for mapping
+      const regions = await storage.getAllRegions();
+      const subRegions = await storage.getAllSubRegions();
+
       const settlements = [];
       for (const row of data) {
         const rowData = row as Record<string, any>;
         
         // Map Hebrew column names to our schema
         const coords = rowData['קואורדינטות'] ? String(rowData['קואורדינטות']).split(',') : [];
+        const regionName = String(rowData['אזור'] || '');
+        const subRegionName = String(rowData['תת-אזור'] || '');
+        
+        // Find matching region and sub-region
+        const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
+        const subRegion = subRegions.find(sr => sr.nameHebrew === subRegionName || sr.name === subRegionName);
+        
         const settlement = {
           nameHebrew: String(rowData['יישוב'] || ''),
           name: String(rowData['יישוב'] || ''), // Use Hebrew name as fallback
-          regionId: null, // Will need to be mapped
-          subRegionId: null, // Will need to be mapped  
+          regionId: region?.id || null,
+          subRegionId: subRegion?.id || null,
           address: String(rowData['כתובת'] || ''),
           latitude: coords[0] ? parseFloat(coords[0]) : null,
           longitude: coords[1] ? parseFloat(coords[1]) : null,
@@ -225,6 +236,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error uploading settlements:", error);
       res.status(500).json({ message: "Failed to upload settlements" });
+    }
+  });
+
+  // Contractors upload
+  app.post('/api/upload/contractors', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      if (!req.body.fileData) {
+        return res.status(400).json({ message: "No file data provided" });
+      }
+
+      // Parse Excel data
+      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(worksheet);
+
+      // Get existing regions for mapping
+      const regions = await storage.getAllRegions();
+
+      const contractors = [];
+      for (const row of data) {
+        const rowData = row as Record<string, any>;
+        
+        const regionName = String(rowData['אזור'] || '');
+        const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
+        
+        const contractor = {
+          name: String(rowData['שם קבלן'] || ''),
+          email: String(rowData['דוא"ל'] || ''),
+          phone: String(rowData['טלפון'] || ''),
+          regionId: region?.id || null,
+          priority: (String(rowData['עדיפות'] || 'normal')).toLowerCase(),
+          workingHours: String(rowData['שעות עבודה'] || '08:00-17:00'),
+          maxTravelMinutes: rowData['מקסימום נסיעה'] ? parseInt(String(rowData['מקסימום נסיעה'])) : 40,
+          specialties: rowData['התמחויות'] ? String(rowData['התמחויות']).split(',').map(s => s.trim()) : [],
+        };
+
+        if (contractor.name) {
+          contractors.push(contractor);
+        }
+      }
+
+      // Save contractors to database
+      const savedContractors = [];
+      for (const contractor of contractors) {
+        try {
+          const saved = await storage.createContractor(contractor);
+          savedContractors.push(saved);
+        } catch (error) {
+          console.error(`Error saving contractor ${contractor.name}:`, error);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_CONTRACTORS', 'contractor', '', { count: savedContractors.length });
+
+      res.json({ message: `Successfully uploaded ${savedContractors.length} contractors`, count: savedContractors.length });
+    } catch (error) {
+      console.error("Error uploading contractors:", error);
+      res.status(500).json({ message: "Failed to upload contractors" });
+    }
+  });
+
+  // Fault types upload
+  app.post('/api/upload/fault-types', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      if (!req.body.fileData) {
+        return res.status(400).json({ message: "No file data provided" });
+      }
+
+      // Parse Excel data
+      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(worksheet);
+
+      const faultTypes = [];
+      for (const row of data) {
+        const rowData = row as Record<string, any>;
+        
+        const faultType = {
+          name: String(rowData['שם באנגלית'] || rowData['שם'] || ''),
+          nameHebrew: String(rowData['שם בעברית'] || rowData['שם'] || ''),
+          durationMinutes: rowData['משך זמן'] ? parseInt(String(rowData['משך זמן'])) : 60,
+          slaDays: rowData['SLA ימים'] ? parseInt(String(rowData['SLA ימים'])) : 1,
+          description: String(rowData['תיאור'] || ''),
+        };
+
+        if (faultType.name || faultType.nameHebrew) {
+          faultTypes.push(faultType);
+        }
+      }
+
+      // Save fault types to database
+      const savedFaultTypes = [];
+      for (const faultType of faultTypes) {
+        try {
+          const saved = await storage.createFaultType(faultType);
+          savedFaultTypes.push(saved);
+        } catch (error) {
+          console.error(`Error saving fault type ${faultType.nameHebrew}:`, error);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_FAULT_TYPES', 'faulttype', '', { count: savedFaultTypes.length });
+
+      res.json({ message: `Successfully uploaded ${savedFaultTypes.length} fault types`, count: savedFaultTypes.length });
+    } catch (error) {
+      console.error("Error uploading fault types:", error);
+      res.status(500).json({ message: "Failed to upload fault types" });
     }
   });
 
