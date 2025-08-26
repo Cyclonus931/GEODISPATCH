@@ -1,0 +1,444 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { z } from "zod";
+import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema } from "@shared/schema";
+import * as XLSX from 'xlsx';
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Admin middleware
+  const isAdmin = async (req: any, res: any, next: any) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user || user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      next();
+    } catch (error) {
+      res.status(500).json({ message: "Authorization error" });
+    }
+  };
+
+  // Region routes
+  app.get('/api/regions', isAuthenticated, async (req, res) => {
+    try {
+      const regions = await storage.getAllRegions();
+      res.json(regions);
+    } catch (error) {
+      console.error("Error fetching regions:", error);
+      res.status(500).json({ message: "Failed to fetch regions" });
+    }
+  });
+
+  app.get('/api/sub-regions', isAuthenticated, async (req, res) => {
+    try {
+      const { regionId } = req.query;
+      const subRegions = regionId 
+        ? await storage.getSubRegionsByRegion(regionId as string)
+        : await storage.getAllSubRegions();
+      res.json(subRegions);
+    } catch (error) {
+      console.error("Error fetching sub-regions:", error);
+      res.status(500).json({ message: "Failed to fetch sub-regions" });
+    }
+  });
+
+  // Settlement routes
+  app.get('/api/settlements', isAuthenticated, async (req, res) => {
+    try {
+      const { regionId, subRegionId, search } = req.query;
+      
+      let settlements;
+      if (search) {
+        settlements = await storage.searchSettlements(search as string);
+      } else if (subRegionId) {
+        settlements = await storage.getSettlementsBySubRegion(subRegionId as string);
+      } else if (regionId) {
+        settlements = await storage.getSettlementsByRegion(regionId as string);
+      } else {
+        settlements = await storage.getAllSettlements();
+      }
+      
+      res.json(settlements);
+    } catch (error) {
+      console.error("Error fetching settlements:", error);
+      res.status(500).json({ message: "Failed to fetch settlements" });
+    }
+  });
+
+  app.get('/api/settlements/:id', isAuthenticated, async (req, res) => {
+    try {
+      const settlement = await storage.getSettlementById(req.params.id);
+      if (!settlement) {
+        return res.status(404).json({ message: "Settlement not found" });
+      }
+      res.json(settlement);
+    } catch (error) {
+      console.error("Error fetching settlement:", error);
+      res.status(500).json({ message: "Failed to fetch settlement" });
+    }
+  });
+
+  app.post('/api/settlements', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertSettlementSchema.parse(req.body);
+      const settlement = await storage.createSettlement(validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'CREATE_SETTLEMENT', 'settlement', settlement.id);
+      
+      res.json(settlement);
+    } catch (error) {
+      console.error("Error creating settlement:", error);
+      res.status(400).json({ message: "Failed to create settlement" });
+    }
+  });
+
+  app.put('/api/settlements/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertSettlementSchema.partial().parse(req.body);
+      const settlement = await storage.updateSettlement(req.params.id, validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'UPDATE_SETTLEMENT', 'settlement', settlement.id);
+      
+      res.json(settlement);
+    } catch (error) {
+      console.error("Error updating settlement:", error);
+      res.status(400).json({ message: "Failed to update settlement" });
+    }
+  });
+
+  app.delete('/api/settlements/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      await storage.deleteSettlement(req.params.id);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'DELETE_SETTLEMENT', 'settlement', req.params.id);
+      
+      res.json({ message: "Settlement deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting settlement:", error);
+      res.status(500).json({ message: "Failed to delete settlement" });
+    }
+  });
+
+  // Excel upload (Admin only)
+  app.post('/api/upload/settlements', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      if (!req.body.fileData) {
+        return res.status(400).json({ message: "No file data provided" });
+      }
+
+      // Parse Excel data
+      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(worksheet);
+
+      const settlements = [];
+      for (const row of data) {
+        const rowData = row as Record<string, any>;
+        
+        // Map Hebrew column names to our schema
+        const coords = rowData['קואורדינטות'] ? String(rowData['קואורדינטות']).split(',') : [];
+        const settlement = {
+          nameHebrew: String(rowData['יישוב'] || ''),
+          name: String(rowData['יישוב'] || ''), // Use Hebrew name as fallback
+          regionId: null, // Will need to be mapped
+          subRegionId: null, // Will need to be mapped  
+          address: String(rowData['כתובת'] || ''),
+          latitude: coords[0] ? parseFloat(coords[0]) : null,
+          longitude: coords[1] ? parseFloat(coords[1]) : null,
+          arrivalDays: String(rowData['ימי הגעה'] || ''),
+          workingHours: '08:00-17:00', // Default
+          availableSlots: rowData['סלוטים'] ? parseInt(String(rowData['סלוטים'])) : 8,
+        };
+
+        if (settlement.nameHebrew) {
+          settlements.push(settlement);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: settlements.length });
+
+      res.json({ message: `Successfully processed ${settlements.length} settlements`, count: settlements.length });
+    } catch (error) {
+      console.error("Error uploading settlements:", error);
+      res.status(500).json({ message: "Failed to upload settlements" });
+    }
+  });
+
+  // Contractor routes
+  app.get('/api/contractors', isAuthenticated, async (req, res) => {
+    try {
+      const { regionId } = req.query;
+      const contractors = regionId 
+        ? await storage.getContractorsByRegion(regionId as string)
+        : await storage.getAllContractors();
+      res.json(contractors);
+    } catch (error) {
+      console.error("Error fetching contractors:", error);
+      res.status(500).json({ message: "Failed to fetch contractors" });
+    }
+  });
+
+  app.post('/api/contractors', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertContractorSchema.parse(req.body);
+      const contractor = await storage.createContractor(validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'CREATE_CONTRACTOR', 'contractor', contractor.id);
+      
+      res.json(contractor);
+    } catch (error) {
+      console.error("Error creating contractor:", error);
+      res.status(400).json({ message: "Failed to create contractor" });
+    }
+  });
+
+  app.put('/api/contractors/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertContractorSchema.partial().parse(req.body);
+      const contractor = await storage.updateContractor(req.params.id, validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'UPDATE_CONTRACTOR', 'contractor', contractor.id);
+      
+      res.json(contractor);
+    } catch (error) {
+      console.error("Error updating contractor:", error);
+      res.status(400).json({ message: "Failed to update contractor" });
+    }
+  });
+
+  app.delete('/api/contractors/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      await storage.deleteContractor(req.params.id);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'DELETE_CONTRACTOR', 'contractor', req.params.id);
+      
+      res.json({ message: "Contractor deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting contractor:", error);
+      res.status(500).json({ message: "Failed to delete contractor" });
+    }
+  });
+
+  // Fault type routes
+  app.get('/api/fault-types', isAuthenticated, async (req, res) => {
+    try {
+      const faultTypes = await storage.getAllFaultTypes();
+      res.json(faultTypes);
+    } catch (error) {
+      console.error("Error fetching fault types:", error);
+      res.status(500).json({ message: "Failed to fetch fault types" });
+    }
+  });
+
+  app.post('/api/fault-types', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertFaultTypeSchema.parse(req.body);
+      const faultType = await storage.createFaultType(validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'CREATE_FAULT_TYPE', 'faultType', faultType.id);
+      
+      res.json(faultType);
+    } catch (error) {
+      console.error("Error creating fault type:", error);
+      res.status(400).json({ message: "Failed to create fault type" });
+    }
+  });
+
+  app.put('/api/fault-types/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertFaultTypeSchema.partial().parse(req.body);
+      const faultType = await storage.updateFaultType(req.params.id, validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'UPDATE_FAULT_TYPE', 'faultType', faultType.id);
+      
+      res.json(faultType);
+    } catch (error) {
+      console.error("Error updating fault type:", error);
+      res.status(400).json({ message: "Failed to update fault type" });
+    }
+  });
+
+  app.delete('/api/fault-types/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      await storage.deleteFaultType(req.params.id);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'DELETE_FAULT_TYPE', 'faultType', req.params.id);
+      
+      res.json({ message: "Fault type deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting fault type:", error);
+      res.status(500).json({ message: "Failed to delete fault type" });
+    }
+  });
+
+  // Appointment routes
+  app.get('/api/appointments', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate, contractorId } = req.query;
+      
+      let appointments;
+      if (startDate && endDate) {
+        appointments = await storage.getAppointmentsByDateRange(startDate as string, endDate as string);
+      } else if (contractorId) {
+        appointments = await storage.getAppointmentsByContractor(contractorId as string);
+      } else {
+        appointments = await storage.getAllAppointments();
+      }
+      
+      res.json(appointments);
+    } catch (error) {
+      console.error("Error fetching appointments:", error);
+      res.status(500).json({ message: "Failed to fetch appointments" });
+    }
+  });
+
+  app.post('/api/appointments', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertAppointmentSchema.parse({
+        ...req.body,
+        createdById: req.user.claims.sub
+      });
+      
+      const appointment = await storage.createAppointment(validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'CREATE_APPOINTMENT', 'appointment', appointment.id);
+      
+      res.json(appointment);
+    } catch (error) {
+      console.error("Error creating appointment:", error);
+      res.status(400).json({ message: "Failed to create appointment" });
+    }
+  });
+
+  app.put('/api/appointments/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertAppointmentSchema.partial().parse(req.body);
+      const appointment = await storage.updateAppointment(req.params.id, validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'UPDATE_APPOINTMENT', 'appointment', appointment.id);
+      
+      res.json(appointment);
+    } catch (error) {
+      console.error("Error updating appointment:", error);
+      res.status(400).json({ message: "Failed to update appointment" });
+    }
+  });
+
+  app.delete('/api/appointments/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.deleteAppointment(req.params.id);
+      
+      // Log activity
+      await storage.logActivity(req.user.claims.sub, 'DELETE_APPOINTMENT', 'appointment', req.params.id);
+      
+      res.json({ message: "Appointment deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting appointment:", error);
+      res.status(500).json({ message: "Failed to delete appointment" });
+    }
+  });
+
+  // Smart coordination endpoint
+  app.post('/api/coordination/recommend', isAuthenticated, async (req, res) => {
+    try {
+      const { settlementId, faultTypeId, preferredDate } = req.body;
+      
+      // Get available contractors for the preferred date/time
+      const availableContractors = await storage.getAvailableContractors(preferredDate, '08:00', '10:00');
+      
+      // Get settlement contractors
+      const settlementContractors = await storage.getSettlementContractors(settlementId);
+      
+      // Get fault type to check specialties
+      const faultType = await storage.getFaultTypeById(faultTypeId);
+      
+      // Simple recommendation algorithm
+      const recommendations = availableContractors
+        .filter(contractor => {
+          // Prefer contractors assigned to this settlement
+          return settlementContractors.some(sc => sc.id === contractor.id);
+        })
+        .sort((a, b) => {
+          // Sort by priority and rating
+          if (a.priority !== b.priority) {
+            const priorityOrder = { high: 3, normal: 2, low: 1 };
+            return (priorityOrder[b.priority as keyof typeof priorityOrder] || 0) - 
+                   (priorityOrder[a.priority as keyof typeof priorityOrder] || 0);
+          }
+          return (b.rating || 0) - (a.rating || 0);
+        })
+        .slice(0, 3); // Top 3 recommendations
+
+      res.json({
+        recommendations,
+        totalAvailable: availableContractors.length
+      });
+    } catch (error) {
+      console.error("Error generating recommendations:", error);
+      res.status(500).json({ message: "Failed to generate recommendations" });
+    }
+  });
+
+  // Distance calculation endpoint (Admin only - requires Google Maps API)
+  app.post('/api/distance/calculate', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { origin, destination } = req.body;
+      
+      // This would integrate with Google Maps Directions API
+      // For now, return a mock response
+      res.json({
+        distance: "45 ק\"מ",
+        duration: "35 דקות",
+        status: "OK"
+      });
+    } catch (error) {
+      console.error("Error calculating distance:", error);
+      res.status(500).json({ message: "Failed to calculate distance" });
+    }
+  });
+
+  // Activity log
+  app.get('/api/activity-log', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const activities = await storage.getActivityLog(limit);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activity log:", error);
+      res.status(500).json({ message: "Failed to fetch activity log" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

@@ -1,0 +1,601 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Contractor, FaultType, Region } from "@shared/schema";
+
+export default function ManagementView() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [contractorForm, setContractorForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    regionId: '',
+    priority: 'normal',
+    workingHours: '08:00-17:00',
+    maxTravelMinutes: 40,
+  });
+
+  const [faultTypeForm, setFaultTypeForm] = useState({
+    name: '',
+    nameHebrew: '',
+    durationMinutes: 60,
+    slaDays: 1,
+  });
+
+  const [settings, setSettings] = useState({
+    maxTravelTime: 40,
+    workHoursStart: '08:00',
+    workHoursEnd: '17:00',
+    allowFridayWork: true,
+  });
+
+  const [showContractorDialog, setShowContractorDialog] = useState(false);
+  const [showFaultTypeDialog, setShowFaultTypeDialog] = useState(false);
+
+  // Only allow admin access
+  if (user?.role !== 'admin') {
+    return (
+      <div className="text-center py-12">
+        <i className="fas fa-lock text-6xl text-gray-400 mb-4"></i>
+        <h2 className="text-2xl font-bold text-gray-700 mb-2">גישה מוגבלת</h2>
+        <p className="text-gray-600">דף זה זמין למנהלי מערכת בלבד</p>
+      </div>
+    );
+  }
+
+  const { data: contractors = [] } = useQuery<Contractor[]>({
+    queryKey: ['/api/contractors'],
+  });
+
+  const { data: faultTypes = [] } = useQuery<FaultType[]>({
+    queryKey: ['/api/fault-types'],
+  });
+
+  const { data: regions = [] } = useQuery<Region[]>({
+    queryKey: ['/api/regions'],
+  });
+
+  const createContractorMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const response = await apiRequest('POST', '/api/contractors', data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/contractors'] });
+      setShowContractorDialog(false);
+      setContractorForm({
+        name: '',
+        email: '',
+        phone: '',
+        regionId: '',
+        priority: 'normal',
+        workingHours: '08:00-17:00',
+        maxTravelMinutes: 40,
+      });
+      toast({
+        title: "קבלן נוסף בהצלחה",
+        description: "הקבלן החדש נוסף למערכת",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "שגיאה בהוספת קבלן",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteContractorMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest('DELETE', `/api/contractors/${id}`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/contractors'] });
+      toast({
+        title: "קבלן הוסר בהצלחה",
+        description: "הקבלן הוסר מהמערכת",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "שגיאה בהסרת קבלן",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const createFaultTypeMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const response = await apiRequest('POST', '/api/fault-types', data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
+      setShowFaultTypeDialog(false);
+      setFaultTypeForm({
+        name: '',
+        nameHebrew: '',
+        durationMinutes: 60,
+        slaDays: 1,
+      });
+      toast({
+        title: "סוג פק\"ע נוסף בהצלחה",
+        description: "סוג הפק\"ע החדש נוסף למערכת",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "שגיאה בהוספת סוג פק\"ע",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteFaultTypeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest('DELETE', `/api/fault-types/${id}`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
+      toast({
+        title: "סוג פק\"ע הוסר בהצלחה",
+        description: "סוג הפק\"ע הוסר מהמערכת",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "שגיאה בהסרת סוג פק\"ע",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleExportData = () => {
+    // Create a simple CSV export
+    const csvData = contractors.map((contractor: any) => 
+      `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${contractor.priority}`
+    ).join('\n');
+    
+    const blob = new Blob([`Name,Email,Phone,Priority\n${csvData}`], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'contractors-export.csv';
+    a.click();
+    window.URL.revokeObjectURL(url);
+    
+    toast({
+      title: "נתונים יוצאו בהצלחה",
+      description: "קובץ הנתונים הורד למחשב",
+    });
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'bg-red-100 text-red-800';
+      case 'low': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-green-100 text-green-800';
+    }
+  };
+
+  const getPriorityLabel = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'גבוהה';
+      case 'low': return 'נמוכה';
+      default: return 'רגילה';
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      {/* Contractor Management */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center text-xl">
+              <i className="fas fa-users text-blue-600 mr-2"></i>
+              ניהול קבלנים
+            </CardTitle>
+            <Dialog open={showContractorDialog} onOpenChange={setShowContractorDialog}>
+              <DialogTrigger asChild>
+                <Button className="bg-blue-600 hover:bg-blue-700" data-testid="button-add-contractor">
+                  <i className="fas fa-plus mr-2"></i>
+                  הוסף קבלן
+                </Button>
+              </DialogTrigger>
+              <DialogContent dir="rtl">
+                <DialogHeader>
+                  <DialogTitle>הוספת קבלן חדש</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="contractor-name">שם הקבלן</Label>
+                    <Input
+                      id="contractor-name"
+                      value={contractorForm.name}
+                      onChange={(e) => setContractorForm(prev => ({ ...prev, name: e.target.value }))}
+                      placeholder="הקלד שם מלא"
+                      data-testid="input-contractor-name"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="contractor-email">דוא\"ל</Label>
+                    <Input
+                      id="contractor-email"
+                      type="email"
+                      value={contractorForm.email}
+                      onChange={(e) => setContractorForm(prev => ({ ...prev, email: e.target.value }))}
+                      placeholder="example@email.com"
+                      data-testid="input-contractor-email"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="contractor-phone">טלפון</Label>
+                    <Input
+                      id="contractor-phone"
+                      value={contractorForm.phone}
+                      onChange={(e) => setContractorForm(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="050-1234567"
+                      data-testid="input-contractor-phone"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="contractor-region">אזור</Label>
+                    <Select value={contractorForm.regionId} onValueChange={(value) => setContractorForm(prev => ({ ...prev, regionId: value }))}>
+                      <SelectTrigger data-testid="select-contractor-region">
+                        <SelectValue placeholder="בחר אזור" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {regions.map((region: any) => (
+                          <SelectItem key={region.id} value={region.id}>
+                            {region.nameHebrew}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="contractor-priority">עדיפות</Label>
+                    <Select value={contractorForm.priority} onValueChange={(value) => setContractorForm(prev => ({ ...prev, priority: value }))}>
+                      <SelectTrigger data-testid="select-contractor-priority">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">נמוכה</SelectItem>
+                        <SelectItem value="normal">רגילה</SelectItem>
+                        <SelectItem value="high">גבוהה</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    onClick={() => createContractorMutation.mutate(contractorForm)}
+                    disabled={createContractorMutation.isPending}
+                    className="w-full"
+                    data-testid="button-submit-contractor"
+                  >
+                    {createContractorMutation.isPending ? 'שומר...' : 'שמור קבלן'}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-600">סה"כ קבלנים פעילים</span>
+              <Badge variant="secondary" className="text-lg px-3 py-1">
+                {contractors.length}
+              </Badge>
+            </div>
+            
+            {/* Contractor List */}
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {contractors.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <i className="fas fa-users text-4xl mb-4"></i>
+                  <p>אין קבלנים במערכת</p>
+                </div>
+              ) : (
+                contractors.map((contractor: any) => (
+                  <div key={contractor.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
+                        {contractor.name[0]}
+                      </div>
+                      <div>
+                        <p className="font-medium text-gray-900">{contractor.name}</p>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={getPriorityColor(contractor.priority)}>
+                            {getPriorityLabel(contractor.priority)}
+                          </Badge>
+                          <span className="text-sm text-gray-600">{contractor.email}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid={`button-edit-contractor-${contractor.id}`}
+                      >
+                        <i className="fas fa-edit text-orange-600"></i>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => deleteContractorMutation.mutate(contractor.id)}
+                        disabled={deleteContractorMutation.isPending}
+                        data-testid={`button-delete-contractor-${contractor.id}`}
+                      >
+                        <i className="fas fa-trash text-red-600"></i>
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* Fault Types Management */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center text-xl">
+              <i className="fas fa-tools text-green-600 mr-2"></i>
+              ניהול סוגי פק"עות
+            </CardTitle>
+            <Dialog open={showFaultTypeDialog} onOpenChange={setShowFaultTypeDialog}>
+              <DialogTrigger asChild>
+                <Button className="bg-green-600 hover:bg-green-700" data-testid="button-add-fault-type">
+                  <i className="fas fa-plus mr-2"></i>
+                  הוסף סוג פק"ע
+                </Button>
+              </DialogTrigger>
+              <DialogContent dir="rtl">
+                <DialogHeader>
+                  <DialogTitle>הוספת סוג פק"ע חדש</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="fault-name-hebrew">שם בעברית</Label>
+                    <Input
+                      id="fault-name-hebrew"
+                      value={faultTypeForm.nameHebrew}
+                      onChange={(e) => setFaultTypeForm(prev => ({ ...prev, nameHebrew: e.target.value }))}
+                      placeholder="הקלד שם בעברית"
+                      data-testid="input-fault-name-hebrew"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="fault-name-english">שם באנגלית</Label>
+                    <Input
+                      id="fault-name-english"
+                      value={faultTypeForm.name}
+                      onChange={(e) => setFaultTypeForm(prev => ({ ...prev, name: e.target.value }))}
+                      placeholder="Enter English name"
+                      data-testid="input-fault-name-english"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="fault-duration">משך בדקות</Label>
+                    <Input
+                      id="fault-duration"
+                      type="number"
+                      value={faultTypeForm.durationMinutes}
+                      onChange={(e) => setFaultTypeForm(prev => ({ ...prev, durationMinutes: parseInt(e.target.value) }))}
+                      data-testid="input-fault-duration"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="fault-sla">SLA (ימי עסקים)</Label>
+                    <Input
+                      id="fault-sla"
+                      type="number"
+                      value={faultTypeForm.slaDays}
+                      onChange={(e) => setFaultTypeForm(prev => ({ ...prev, slaDays: parseInt(e.target.value) }))}
+                      data-testid="input-fault-sla"
+                    />
+                  </div>
+                  <Button
+                    onClick={() => createFaultTypeMutation.mutate(faultTypeForm)}
+                    disabled={createFaultTypeMutation.isPending}
+                    className="w-full"
+                    data-testid="button-submit-fault-type"
+                  >
+                    {createFaultTypeMutation.isPending ? 'שומר...' : 'שמור סוג פק"ע'}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-600">סה"כ סוגי פק"עות</span>
+              <Badge variant="secondary" className="text-lg px-3 py-1">
+                {faultTypes.length}
+              </Badge>
+            </div>
+            
+            {/* Fault Types List */}
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {faultTypes.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <i className="fas fa-tools text-4xl mb-4"></i>
+                  <p>אין סוגי פק"עות במערכת</p>
+                </div>
+              ) : (
+                faultTypes.map((faultType: any) => (
+                  <div key={faultType.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div>
+                      <p className="font-medium text-gray-900">{faultType.nameHebrew || faultType.name}</p>
+                      <div className="flex gap-4 text-sm text-gray-600 mt-1">
+                        <span>{faultType.durationMinutes} דקות</span>
+                        <span>SLA: {faultType.slaDays} ימים</span>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid={`button-edit-fault-type-${faultType.id}`}
+                      >
+                        <i className="fas fa-edit text-orange-600"></i>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => deleteFaultTypeMutation.mutate(faultType.id)}
+                        disabled={deleteFaultTypeMutation.isPending}
+                        data-testid={`button-delete-fault-type-${faultType.id}`}
+                      >
+                        <i className="fas fa-trash text-red-600"></i>
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* System Settings */}
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center text-xl">
+            <i className="fas fa-cog text-orange-600 mr-2"></i>
+            הגדרות מערכת
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* General Settings */}
+            <div className="space-y-4">
+              <h4 className="font-medium text-gray-800 border-b pb-2">הגדרות כלליות</h4>
+              
+              <div>
+                <Label htmlFor="max-travel-time">מרחק נסיעה מקסימלי (דקות)</Label>
+                <Input
+                  id="max-travel-time"
+                  type="number"
+                  value={settings.maxTravelTime}
+                  onChange={(e) => setSettings(prev => ({ ...prev, maxTravelTime: parseInt(e.target.value) }))}
+                  data-testid="input-max-travel-time"
+                />
+              </div>
+              
+              <div>
+                <Label>שעות עבודה רגילות</Label>
+                <div className="flex gap-2">
+                  <Input
+                    type="time"
+                    value={settings.workHoursStart}
+                    onChange={(e) => setSettings(prev => ({ ...prev, workHoursStart: e.target.value }))}
+                    className="flex-1"
+                    data-testid="input-work-hours-start"
+                  />
+                  <Input
+                    type="time"
+                    value={settings.workHoursEnd}
+                    onChange={(e) => setSettings(prev => ({ ...prev, workHoursEnd: e.target.value }))}
+                    className="flex-1"
+                    data-testid="input-work-hours-end"
+                  />
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-2 rtl:space-x-reverse">
+                <Checkbox
+                  id="friday-work"
+                  checked={settings.allowFridayWork}
+                  onCheckedChange={(checked) => setSettings(prev => ({ ...prev, allowFridayWork: !!checked }))}
+                  data-testid="checkbox-friday-work"
+                />
+                <Label htmlFor="friday-work">אפשר עבודה בימי שישי</Label>
+              </div>
+            </div>
+            
+            {/* Data Management */}
+            <div className="space-y-4">
+              <h4 className="font-medium text-gray-800 border-b pb-2">ניהול נתונים</h4>
+              
+              <Button
+                onClick={handleExportData}
+                className="w-full bg-blue-600 hover:bg-blue-700"
+                data-testid="button-export-data"
+              >
+                <i className="fas fa-download mr-2"></i>
+                ייצוא נתונים
+              </Button>
+              
+              <Button
+                variant="outline"
+                className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
+                data-testid="button-backup-data"
+              >
+                <i className="fas fa-save mr-2"></i>
+                גיבוי נתונים
+              </Button>
+              
+              <Button
+                variant="destructive"
+                className="w-full"
+                data-testid="button-reset-data"
+              >
+                <i className="fas fa-trash mr-2"></i>
+                איפוס נתונים
+              </Button>
+              
+              <div className="text-xs text-gray-500 mt-2 space-y-1">
+                <p>גיבוי אחרון: {new Date().toLocaleDateString('he-IL')} {new Date().toLocaleTimeString('he-IL')}</p>
+                <p>גודל בסיס נתונים: 2.4 MB</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="mt-6 pt-6 border-t">
+            <Button
+              className="bg-green-600 hover:bg-green-700"
+              data-testid="button-save-settings"
+            >
+              <i className="fas fa-check mr-2"></i>
+              שמור הגדרות
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,276 @@
+import { sql, relations } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  integer,
+  boolean,
+  real,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (required for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role").notNull().default("user"), // 'admin' or 'user'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Regions and sub-regions
+export const regions = pgTable("regions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  nameHebrew: varchar("name_hebrew", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const subRegions = pgTable("sub_regions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  nameHebrew: varchar("name_hebrew", { length: 255 }).notNull(),
+  regionId: varchar("region_id").references(() => regions.id),
+  color: varchar("color", { length: 7 }).notNull(), // hex color
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Settlements
+export const settlements = pgTable("settlements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  nameHebrew: varchar("name_hebrew", { length: 255 }).notNull(),
+  regionId: varchar("region_id").references(() => regions.id),
+  subRegionId: varchar("sub_region_id").references(() => subRegions.id),
+  address: text("address"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  arrivalDays: varchar("arrival_days", { length: 50 }), // "1,2,3,4,5" for Mon-Fri
+  workingHours: varchar("working_hours", { length: 50 }), // "08:00-17:00"
+  availableSlots: integer("available_slots").default(8),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Fault types
+export const faultTypes = pgTable("fault_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  nameHebrew: varchar("name_hebrew", { length: 255 }).notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  slaDays: integer("sla_days").notNull(), // SLA in business days
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Contractors/Technicians
+export const contractors = pgTable("contractors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 20 }),
+  regionId: varchar("region_id").references(() => regions.id),
+  priority: varchar("priority", { length: 20 }).notNull().default("normal"), // low, normal, high
+  workingHours: varchar("working_hours", { length: 50 }).default("08:00-17:00"),
+  maxTravelMinutes: integer("max_travel_minutes").default(40),
+  isActive: boolean("is_active").default(true),
+  rating: real("rating").default(5.0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Junction table for contractor specialties
+export const contractorSpecialties = pgTable("contractor_specialties", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  contractorId: varchar("contractor_id").references(() => contractors.id),
+  faultTypeId: varchar("fault_type_id").references(() => faultTypes.id),
+});
+
+// Junction table for settlement contractors
+export const settlementContractors = pgTable("settlement_contractors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  settlementId: varchar("settlement_id").references(() => settlements.id),
+  contractorId: varchar("contractor_id").references(() => contractors.id),
+  priority: integer("priority").default(1), // 1 = primary, 2 = secondary
+});
+
+// Appointments/Coordination
+export const appointmentStatusEnum = pgEnum("appointment_status", [
+  "scheduled",
+  "confirmed", 
+  "in_progress",
+  "completed",
+  "cancelled",
+  "rescheduled"
+]);
+
+export const appointments = pgTable("appointments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  settlementId: varchar("settlement_id").references(() => settlements.id),
+  contractorId: varchar("contractor_id").references(() => contractors.id),
+  faultTypeId: varchar("fault_type_id").references(() => faultTypes.id),
+  scheduledDate: timestamp("scheduled_date").notNull(),
+  startTime: varchar("start_time", { length: 5 }).notNull(), // "08:00"
+  endTime: varchar("end_time", { length: 5 }).notNull(), // "10:00"
+  status: appointmentStatusEnum("status").default("scheduled"),
+  notes: text("notes"),
+  managerApproval: boolean("manager_approval").default(false),
+  travelTimeMinutes: integer("travel_time_minutes"),
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// System activity log
+export const activityLog = pgTable("activity_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  action: varchar("action", { length: 255 }).notNull(),
+  entityType: varchar("entity_type", { length: 100 }),
+  entityId: varchar("entity_id"),
+  details: jsonb("details"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  appointments: many(appointments),
+  activityLogs: many(activityLog),
+}));
+
+export const regionsRelations = relations(regions, ({ many }) => ({
+  subRegions: many(subRegions),
+  settlements: many(settlements),
+  contractors: many(contractors),
+}));
+
+export const subRegionsRelations = relations(subRegions, ({ one, many }) => ({
+  region: one(regions, {
+    fields: [subRegions.regionId],
+    references: [regions.id],
+  }),
+  settlements: many(settlements),
+}));
+
+export const settlementsRelations = relations(settlements, ({ one, many }) => ({
+  region: one(regions, {
+    fields: [settlements.regionId],
+    references: [regions.id],
+  }),
+  subRegion: one(subRegions, {
+    fields: [settlements.subRegionId],
+    references: [subRegions.id],
+  }),
+  appointments: many(appointments),
+  contractors: many(settlementContractors),
+}));
+
+export const contractorsRelations = relations(contractors, ({ one, many }) => ({
+  region: one(regions, {
+    fields: [contractors.regionId],
+    references: [regions.id],
+  }),
+  appointments: many(appointments),
+  specialties: many(contractorSpecialties),
+  settlements: many(settlementContractors),
+}));
+
+export const faultTypesRelations = relations(faultTypes, ({ many }) => ({
+  appointments: many(appointments),
+  contractors: many(contractorSpecialties),
+}));
+
+export const appointmentsRelations = relations(appointments, ({ one }) => ({
+  settlement: one(settlements, {
+    fields: [appointments.settlementId],
+    references: [settlements.id],
+  }),
+  contractor: one(contractors, {
+    fields: [appointments.contractorId],
+    references: [contractors.id],
+  }),
+  faultType: one(faultTypes, {
+    fields: [appointments.faultTypeId],
+    references: [faultTypes.id],
+  }),
+  createdBy: one(users, {
+    fields: [appointments.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRegionSchema = createInsertSchema(regions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSubRegionSchema = createInsertSchema(subRegions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSettlementSchema = createInsertSchema(settlements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertFaultTypeSchema = createInsertSchema(faultTypes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertContractorSchema = createInsertSchema(contractors).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAppointmentSchema = createInsertSchema(appointments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type Region = typeof regions.$inferSelect;
+export type SubRegion = typeof subRegions.$inferSelect;
+export type Settlement = typeof settlements.$inferSelect;
+export type FaultType = typeof faultTypes.$inferSelect;
+export type Contractor = typeof contractors.$inferSelect;
+export type Appointment = typeof appointments.$inferSelect;
+export type ActivityLog = typeof activityLog.$inferSelect;
+
+export type InsertRegion = z.infer<typeof insertRegionSchema>;
+export type InsertSubRegion = z.infer<typeof insertSubRegionSchema>;
+export type InsertSettlement = z.infer<typeof insertSettlementSchema>;
+export type InsertFaultType = z.infer<typeof insertFaultTypeSchema>;
+export type InsertContractor = z.infer<typeof insertContractorSchema>;
+export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
