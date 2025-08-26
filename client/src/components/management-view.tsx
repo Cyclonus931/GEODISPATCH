@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,9 +80,11 @@ export default function ManagementView() {
   });
 
   // Update local state when data is fetched
-  if (currentSettings && Object.keys(currentSettings).length > 0) {
-    setSystemSettings(prev => ({ ...prev, ...currentSettings }));
-  }
+  useEffect(() => {
+    if (currentSettings && Object.keys(currentSettings).length > 0) {
+      setSystemSettings(prev => ({ ...prev, ...currentSettings }));
+    }
+  }, [currentSettings]);
 
   const createContractorMutation = useMutation({
     mutationFn: async (data: any) => {
