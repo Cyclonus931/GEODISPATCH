@@ -32,17 +32,26 @@ export default function MapView() {
     },
   });
 
-  const { data: settlements, isLoading } = useQuery({
+  const { data: settlements, isLoading, error } = useQuery({
     queryKey: ['/api/settlements', selectedRegion, selectedSubRegion, searchTerm],
     queryFn: ({ queryKey }) => {
       const [base, regionId, subRegionId, search] = queryKey;
       const params = new URLSearchParams();
-      if (regionId) params.append('regionId', regionId as string);
-      if (subRegionId) params.append('subRegionId', subRegionId as string);
+      if (regionId && regionId !== 'all') params.append('regionId', regionId as string);
+      if (subRegionId && subRegionId !== 'all') params.append('subRegionId', subRegionId as string);
       if (search) params.append('search', search as string);
       
       const url = params.toString() ? `${base}?${params}` : base;
-      return fetch(url, { credentials: "include" }).then(res => res.json());
+      console.log('Fetching settlements from:', url);
+      return fetch(url, { credentials: "include" })
+        .then(res => {
+          console.log('Settlements response status:', res.status);
+          return res.json();
+        })
+        .then(data => {
+          console.log('Settlements data:', data);
+          return data;
+        });
     },
   });
 
