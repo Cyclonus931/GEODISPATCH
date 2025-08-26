@@ -11,6 +11,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
+  // Admin middleware for routes
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    next();
+  };
+
   // Auth routes
   app.post('/api/auth/login', async (req: any, res) => {
     try {
@@ -66,13 +74,146 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Admin middleware for routes
-  const requireAdmin = (req: any, res: any, next: any) => {
-    if (!req.user || req.user.role !== 'admin') {
-      return res.status(403).json({ message: "Admin access required" });
+  // Geocoding service to add coordinates to settlements
+  app.post('/api/settlements/geocode', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const { settlementId, address } = req.body;
+      
+      if (!process.env.GOOGLE_MAPS_API_KEY) {
+        return res.status(500).json({ message: "Google Maps API key not configured" });
+      }
+
+      // Call Google Geocoding API
+      const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&region=il&key=${process.env.GOOGLE_MAPS_API_KEY}`;
+      
+      const response = await fetch(geocodeUrl);
+      const data = await response.json();
+      
+      if (data.status === 'OK' && data.results.length > 0) {
+        const location = data.results[0].geometry.location;
+        
+        // Update settlement with coordinates
+        const settlement = await storage.updateSettlement(settlementId, {
+          latitude: location.lat,
+          longitude: location.lng,
+          address: data.results[0].formatted_address
+        });
+        
+        // Log activity
+        await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT_COORDINATES', 'settlement', settlementId);
+        
+        res.json({ 
+          success: true, 
+          settlement,
+          coordinates: location 
+        });
+      } else {
+        res.status(400).json({ 
+          message: `לא ניתן למצוא קואורדינטות עבור: ${address}`,
+          error: data.status 
+        });
+      }
+    } catch (error) {
+      console.error("Geocoding error:", error);
+      res.status(500).json({ message: "שגיאה בחיפוש קואורדינטות" });
     }
-    next();
-  };
+  });
+
+  // Bulk geocode all settlements without coordinates
+  app.post('/api/settlements/geocode-all', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      if (!process.env.GOOGLE_MAPS_API_KEY) {
+        return res.status(500).json({ message: "Google Maps API key not configured" });
+      }
+
+      const settlements = await storage.getAllSettlements();
+      const settlementsToGeocode = settlements.filter(s => !s.latitude || !s.longitude);
+      
+      let successCount = 0;
+      let errorCount = 0;
+      const errors: string[] = [];
+
+      for (const settlement of settlementsToGeocode) {
+        try {
+          const searchQuery = `${settlement.nameHebrew || settlement.name}, Israel`;
+          const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(searchQuery)}&region=il&key=${process.env.GOOGLE_MAPS_API_KEY}`;
+          
+          const response = await fetch(geocodeUrl);
+          const data = await response.json();
+          
+          if (data.status === 'OK' && data.results.length > 0) {
+            const location = data.results[0].geometry.location;
+            
+            await storage.updateSettlement(settlement.id, {
+              latitude: location.lat,
+              longitude: location.lng,
+              address: data.results[0].formatted_address
+            });
+            
+            successCount++;
+          } else {
+            errorCount++;
+            errors.push(`${settlement.nameHebrew || settlement.name}: ${data.status}`);
+          }
+          
+          // Add delay to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+        } catch (error) {
+          errorCount++;
+          errors.push(`${settlement.nameHebrew || settlement.name}: שגיאה`);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_GEOCODE_SETTLEMENTS', 'settlements', `${successCount} successes, ${errorCount} errors`);
+      
+      res.json({
+        success: true,
+        totalProcessed: settlementsToGeocode.length,
+        successCount,
+        errorCount,
+        errors: errors.slice(0, 10) // Return first 10 errors
+      });
+      
+    } catch (error) {
+      console.error("Bulk geocoding error:", error);
+      res.status(500).json({ message: "שגיאה בעיבוד קואורדינטות בכמות" });
+    }
+  });
+
+  // Reset settlements table (Admin only)
+  app.delete('/api/settlements/reset', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      await storage.resetSettlements();
+      
+      // Log activity
+      await storage.logActivity(req.user.id, 'RESET_SETTLEMENTS_TABLE', 'settlements', 'all');
+      
+      res.json({ message: "טבלת היישובים אופסה בהצלחה" });
+    } catch (error) {
+      console.error("Error resetting settlements:", error);
+      res.status(500).json({ message: "שגיאה באיפוס טבלת היישובים" });
+    }
+  });
+
+  // Update settlement
+  app.put('/api/settlements/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const settlement = await storage.updateSettlement(id, req.body);
+      
+      // Log activity
+      await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT', 'settlement', id);
+      
+      res.json(settlement);
+    } catch (error) {
+      console.error("Error updating settlement:", error);
+      res.status(500).json({ message: "Failed to update settlement" });
+    }
+  });
+
+
 
   // Region routes
   app.get('/api/regions', isAuthenticated, async (req, res) => {

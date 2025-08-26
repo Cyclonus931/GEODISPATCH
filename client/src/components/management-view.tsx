@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Contractor, FaultType, Region } from "@shared/schema";
+import SettlementsManagement from "@/components/settlements-management";
 
 export default function ManagementView() {
   const { user } = useAuth();
@@ -245,7 +246,18 @@ export default function ManagementView() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">ניהול מערכת</h1>
+        <p className="text-gray-600">ניהול קבלנים, יישובים, סוגי פקעים והגדרות מערכת</p>
+      </div>
+
+      {/* Settlements Management Section */}
+      <SettlementsManagement />
+      
+      {/* Rest of Management Components */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       
       {/* Contractor Management */}
       <Card>
@@ -639,6 +651,7 @@ export default function ManagementView() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

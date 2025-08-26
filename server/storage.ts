@@ -54,6 +54,7 @@ export interface IStorage {
   createSettlement(settlement: InsertSettlement): Promise<Settlement>;
   updateSettlement(id: string, settlement: Partial<InsertSettlement>): Promise<Settlement>;
   deleteSettlement(id: string): Promise<void>;
+  resetSettlements(): Promise<void>;
   
   // Contractor operations
   getAllContractors(): Promise<Contractor[]>;
@@ -204,6 +205,10 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSettlement(id: string): Promise<void> {
     await db.delete(settlements).where(eq(settlements.id, id));
+  }
+
+  async resetSettlements(): Promise<void> {
+    await db.delete(settlements);
   }
 
   // Contractor operations
