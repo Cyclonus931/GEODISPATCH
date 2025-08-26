@@ -55,10 +55,7 @@ export default function SettlementEditModal({
         availableSlots: parseInt(data.availableSlots),
       };
       
-      return apiRequest(`/api/settlements/${settlement.id}`, {
-        method: "PUT",
-        body: JSON.stringify(updateData),
-      });
+      return apiRequest("PUT", `/api/settlements/${settlement.id}`, updateData);
     },
     onSuccess: () => {
       toast({
@@ -81,12 +78,9 @@ export default function SettlementEditModal({
     mutationFn: async () => {
       if (!settlement || !formData.address) return;
       
-      return apiRequest("/api/settlements/geocode", {
-        method: "POST",
-        body: JSON.stringify({
-          settlementId: settlement.id,
-          address: formData.address || `${formData.nameHebrew}, Israel`,
-        }),
+      return apiRequest("POST", "/api/settlements/geocode", {
+        settlementId: settlement.id,
+        address: formData.address || `${formData.nameHebrew}, Israel`,
       });
     },
     onSuccess: (data: any) => {

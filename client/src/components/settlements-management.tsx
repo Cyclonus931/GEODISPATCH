@@ -39,9 +39,7 @@ export default function SettlementsManagement() {
 
   const bulkGeocodeMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/settlements/geocode-all", {
-        method: "POST",
-      });
+      return apiRequest("POST", "/api/settlements/geocode-all");
     },
     onSuccess: (data: any) => {
       toast({
@@ -61,9 +59,7 @@ export default function SettlementsManagement() {
 
   const resetTableMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/settlements/reset", {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", "/api/settlements/reset");
     },
     onSuccess: () => {
       toast({
