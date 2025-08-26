@@ -59,6 +59,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Configuration endpoint (public)
+  app.get('/api/config', (req, res) => {
+    res.json({
+      googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
+    });
+  });
+
   // Admin middleware for routes
   const requireAdmin = (req: any, res: any, next: any) => {
     if (!req.user || req.user.role !== 'admin') {

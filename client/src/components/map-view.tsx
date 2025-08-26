@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import ExcelUpload from "@/components/excel-upload";
 import DistanceCalculator from "@/components/distance-calculator";
 import SettlementModal from "@/components/settlement-modal";
+import GoogleMap from "@/components/google-map";
 import { Settlement, SubRegion, Region } from "@shared/schema";
 
 export default function MapView() {
@@ -183,42 +184,12 @@ export default function MapView() {
           </CardHeader>
           
           <CardContent className="p-0">
-            {/* Map Display */}
-            <div className="relative bg-gradient-to-br from-blue-100 to-blue-200 h-96 flex items-center justify-center">
-              <div className="text-center text-gray-600">
-                <i className="fas fa-map-marked-alt text-6xl mb-4"></i>
-                <p className="text-lg font-medium">מפה אינטראקטיבית</p>
-                <p className="text-sm">Google Maps API Integration</p>
-              </div>
-              
-              {/* Sample Settlement Markers */}
-              {filteredSettlements.slice(0, 5).map((settlement: Settlement, index: number) => {
-                const positions = [
-                  { top: '30%', left: '40%' },
-                  { top: '45%', left: '55%' },
-                  { top: '25%', left: '35%' },
-                  { top: '60%', left: '45%' },
-                  { top: '35%', left: '65%' },
-                ];
-                const position = positions[index] || positions[0];
-                const color = subRegionColorMap[settlement.subRegionId] || '#3B82F6';
-                
-                return (
-                  <div
-                    key={settlement.id}
-                    className="absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 hover:scale-110 transition-transform"
-                    style={position}
-                    onClick={() => setSelectedSettlement(settlement)}
-                    data-testid={`marker-${settlement.id}`}
-                  >
-                    <div 
-                      className="w-4 h-4 rounded-full border-2 border-white shadow-lg"
-                      style={{ backgroundColor: color }}
-                    ></div>
-                  </div>
-                );
-              })}
-            </div>
+            <GoogleMap 
+              settlements={filteredSettlements}
+              subRegions={subRegions || []}
+              onSettlementClick={setSelectedSettlement}
+              className="w-full h-96"
+            />
           </CardContent>
         </Card>
         
