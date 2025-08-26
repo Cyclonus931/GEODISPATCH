@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated, isAdmin, hashPassword, comparePassword } from "./auth";
 import { loginSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
-import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema } from "@shared/schema";
+import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema, insertSystemSettingsSchema } from "@shared/schema";
 import * as XLSX from 'xlsx';
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -207,10 +207,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Log activity
-      await storage.logActivity(req.user.id, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: settlements.length });
+      // Save settlements to database
+      const savedSettlements = [];
+      for (const settlement of settlements) {
+        try {
+          const saved = await storage.createSettlement(settlement);
+          savedSettlements.push(saved);
+        } catch (error) {
+          console.error(`Error saving settlement ${settlement.nameHebrew}:`, error);
+        }
+      }
 
-      res.json({ message: `Successfully processed ${settlements.length} settlements`, count: settlements.length });
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: savedSettlements.length });
+
+      res.json({ message: `Successfully uploaded ${savedSettlements.length} settlements`, count: savedSettlements.length });
     } catch (error) {
       console.error("Error uploading settlements:", error);
       res.status(500).json({ message: "Failed to upload settlements" });
@@ -467,6 +478,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching activity log:", error);
       res.status(500).json({ message: "Failed to fetch activity log" });
+    }
+  });
+
+  // System settings (Admin only)
+  app.get('/api/system-settings', isAuthenticated, requireAdmin, async (req, res) => {
+    try {
+      const settings = await storage.getSystemSettings();
+      res.json(settings || {});
+    } catch (error) {
+      console.error("Error fetching system settings:", error);
+      res.status(500).json({ message: "Failed to fetch system settings" });
+    }
+  });
+
+  app.put('/api/system-settings', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const validatedData = insertSystemSettingsSchema.parse({
+        ...req.body,
+        updatedBy: req.user.id,
+      });
+      
+      const settings = await storage.updateSystemSettings(validatedData);
+      
+      // Log activity
+      await storage.logActivity(req.user.id, 'UPDATE_SYSTEM_SETTINGS', 'settings', settings.id);
+      
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating system settings:", error);
+      res.status(400).json({ message: "Failed to update system settings" });
     }
   });
 

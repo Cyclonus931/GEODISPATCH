@@ -9,6 +9,7 @@ import {
   settlementContractors,
   appointments,
   activityLog,
+  systemSettings,
   type User,
   type InsertUser,
   type Region,
@@ -24,6 +25,8 @@ import {
   type InsertFaultType,
   type InsertContractor,
   type InsertAppointment,
+  type SystemSettings,
+  type InsertSystemSettings,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, inArray, sql, like } from "drizzle-orm";
@@ -86,6 +89,10 @@ export interface IStorage {
   // Activity logging
   logActivity(userId: string, action: string, entityType?: string, entityId?: string, details?: any): Promise<void>;
   getActivityLog(limit?: number): Promise<ActivityLog[]>;
+  
+  // System settings
+  getSystemSettings(): Promise<SystemSettings | undefined>;
+  updateSystemSettings(settings: Partial<InsertSystemSettings>): Promise<SystemSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -424,6 +431,34 @@ export class DatabaseStorage implements IStorage {
       .from(activityLog)
       .orderBy(desc(activityLog.createdAt))
       .limit(limit);
+  }
+
+  // System settings
+  async getSystemSettings(): Promise<SystemSettings | undefined> {
+    const [settings] = await db.select().from(systemSettings).limit(1);
+    return settings;
+  }
+
+  async updateSystemSettings(settingsData: Partial<InsertSystemSettings>): Promise<SystemSettings> {
+    // Check if settings exist
+    const existing = await this.getSystemSettings();
+    
+    if (existing) {
+      // Update existing settings
+      const [updated] = await db
+        .update(systemSettings)
+        .set({ ...settingsData, updatedAt: new Date() })
+        .where(eq(systemSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new settings
+      const [created] = await db
+        .insert(systemSettings)
+        .values(settingsData)
+        .returning();
+      return created;
+    }
   }
 }
 

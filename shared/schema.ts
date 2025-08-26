@@ -37,6 +37,17 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// System settings
+export const systemSettings = pgTable("system_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  googleMapsApiKey: varchar("google_maps_api_key", { length: 255 }),
+  mapCenterLatitude: real("map_center_latitude").default(31.7683), // Israel center
+  mapCenterLongitude: real("map_center_longitude").default(35.2137), // Israel center
+  mapZoomLevel: integer("map_zoom_level").default(7),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by").references(() => users.id),
+});
+
 // Regions and sub-regions
 export const regions = pgTable("regions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -262,6 +273,11 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   updatedAt: true,
 });
 
+export const insertSystemSettingsSchema = createInsertSchema(systemSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -280,3 +296,6 @@ export type InsertSettlement = z.infer<typeof insertSettlementSchema>;
 export type InsertFaultType = z.infer<typeof insertFaultTypeSchema>;
 export type InsertContractor = z.infer<typeof insertContractorSchema>;
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
+
+export type SystemSettings = typeof systemSettings.$inferSelect;
+export type InsertSystemSettings = z.infer<typeof insertSystemSettingsSchema>;

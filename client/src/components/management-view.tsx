@@ -42,11 +42,11 @@ export default function ManagementView() {
     slaDays: 1,
   });
 
-  const [settings, setSettings] = useState({
-    maxTravelTime: 40,
-    workHoursStart: '08:00',
-    workHoursEnd: '17:00',
-    allowFridayWork: true,
+  const [systemSettings, setSystemSettings] = useState({
+    googleMapsApiKey: '',
+    mapCenterLatitude: 31.7683,
+    mapCenterLongitude: 35.2137,
+    mapZoomLevel: 7,
   });
 
   const [showContractorDialog, setShowContractorDialog] = useState(false);
@@ -73,6 +73,15 @@ export default function ManagementView() {
 
   const { data: regions = [] } = useQuery<Region[]>({
     queryKey: ['/api/regions'],
+  });
+
+  const { data: currentSettings } = useQuery({
+    queryKey: ['/api/system-settings'],
+    onSuccess: (data) => {
+      if (data) {
+        setSystemSettings(prev => ({ ...prev, ...data }));
+      }
+    }
   });
 
   const createContractorMutation = useMutation({
@@ -171,6 +180,27 @@ export default function ManagementView() {
       toast({
         title: "שגיאה בהסרת סוג פק\"ע",
         description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const systemSettingsMutation = useMutation({
+    mutationFn: (settings: any) => apiRequest('/api/system-settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+    onSuccess: () => {
+      toast({
+        title: "הצלחה",
+        description: "הגדרות המערכת עודכנו בהצלחה",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/system-settings'] });
+    },
+    onError: () => {
+      toast({
+        title: "שגיאה",
+        description: "נכשל בעדכון הגדרות המערכת",
         variant: "destructive",
       });
     },
@@ -506,44 +536,53 @@ export default function ManagementView() {
               <h4 className="font-medium text-gray-800 border-b pb-2">הגדרות כלליות</h4>
               
               <div>
-                <Label htmlFor="max-travel-time">מרחק נסיעה מקסימלי (דקות)</Label>
+                <Label htmlFor="google-maps-api-key">מפתח Google Maps API</Label>
                 <Input
-                  id="max-travel-time"
+                  id="google-maps-api-key"
+                  type="password"
+                  value={systemSettings.googleMapsApiKey}
+                  onChange={(e) => setSystemSettings(prev => ({ ...prev, googleMapsApiKey: e.target.value }))}
+                  placeholder="הזן מפתח API"
+                  data-testid="input-google-maps-api-key"
+                />
+                <p className="text-xs text-gray-500 mt-1">נדרש לפונקציונליות המפה וחישוב מרחקים</p>
+              </div>
+              
+              <div>
+                <Label htmlFor="map-center-lat">מרכז מפה - קו רוחב</Label>
+                <Input
+                  id="map-center-lat"
                   type="number"
-                  value={settings.maxTravelTime}
-                  onChange={(e) => setSettings(prev => ({ ...prev, maxTravelTime: parseInt(e.target.value) }))}
-                  data-testid="input-max-travel-time"
+                  step="0.000001"
+                  value={systemSettings.mapCenterLatitude}
+                  onChange={(e) => setSystemSettings(prev => ({ ...prev, mapCenterLatitude: parseFloat(e.target.value) }))}
+                  data-testid="input-map-center-lat"
                 />
               </div>
               
               <div>
-                <Label>שעות עבודה רגילות</Label>
-                <div className="flex gap-2">
-                  <Input
-                    type="time"
-                    value={settings.workHoursStart}
-                    onChange={(e) => setSettings(prev => ({ ...prev, workHoursStart: e.target.value }))}
-                    className="flex-1"
-                    data-testid="input-work-hours-start"
-                  />
-                  <Input
-                    type="time"
-                    value={settings.workHoursEnd}
-                    onChange={(e) => setSettings(prev => ({ ...prev, workHoursEnd: e.target.value }))}
-                    className="flex-1"
-                    data-testid="input-work-hours-end"
-                  />
-                </div>
+                <Label htmlFor="map-center-lng">מרכז מפה - קו אורך</Label>
+                <Input
+                  id="map-center-lng"
+                  type="number"
+                  step="0.000001"
+                  value={systemSettings.mapCenterLongitude}
+                  onChange={(e) => setSystemSettings(prev => ({ ...prev, mapCenterLongitude: parseFloat(e.target.value) }))}
+                  data-testid="input-map-center-lng"
+                />
               </div>
               
-              <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                <Checkbox
-                  id="friday-work"
-                  checked={settings.allowFridayWork}
-                  onCheckedChange={(checked) => setSettings(prev => ({ ...prev, allowFridayWork: !!checked }))}
-                  data-testid="checkbox-friday-work"
+              <div>
+                <Label htmlFor="map-zoom">רמת זום ברירת מחדל</Label>
+                <Input
+                  id="map-zoom"
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={systemSettings.mapZoomLevel}
+                  onChange={(e) => setSystemSettings(prev => ({ ...prev, mapZoomLevel: parseInt(e.target.value) }))}
+                  data-testid="input-map-zoom"
                 />
-                <Label htmlFor="friday-work">אפשר עבודה בימי שישי</Label>
               </div>
             </div>
             
@@ -587,11 +626,13 @@ export default function ManagementView() {
           
           <div className="mt-6 pt-6 border-t">
             <Button
+              onClick={() => systemSettingsMutation.mutate(systemSettings)}
+              disabled={systemSettingsMutation.isPending}
               className="bg-green-600 hover:bg-green-700"
               data-testid="button-save-settings"
             >
               <i className="fas fa-check mr-2"></i>
-              שמור הגדרות
+              {systemSettingsMutation.isPending ? 'שומר...' : 'שמור הגדרות'}
             </Button>
           </div>
         </CardContent>
