@@ -1,220 +1,237 @@
 import { useState, useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
-export default function ExcelUpload() {
-  const [isDragging, setIsDragging] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [uploadType, setUploadType] = useState<string>('settlements');
+interface ExcelUploadProps {
+  onUploadComplete?: () => void;
+}
+
+interface UploadResult {
+  message: string;
+  processed: number;
+  geocoding: {
+    success: number;
+    failed: number;
+  };
+  errors: string[];
+}
+
+function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const uploadMutation = useMutation({
-    mutationFn: async (fileData: string) => {
-      const endpoint = `/api/upload/${uploadType}`;
-      const response = await apiRequest('POST', endpoint, {
-        fileData
+    mutationFn: async (file: File): Promise<UploadResult> => {
+      const formData = new FormData();
+      formData.append('excel', file);
+
+      setUploadProgress(20);
+      
+      const response = await fetch('/api/upload/settlements', {
+        method: 'POST',
+        body: formData,
       });
+
+      setUploadProgress(60);
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'שגיאה בהעלאת הקובץ');
+      }
+
+      setUploadProgress(100);
       return response.json();
     },
-    onSuccess: (data) => {
-      const typeLabels = {
-        settlements: 'יישובים',
-        contractors: 'קבלנים', 
-        'fault-types': 'סוגי פק"עות'
-      };
-      
+    onSuccess: (result) => {
       toast({
-        title: "העלאה הושלמה בהצלחה",
-        description: `עובדו ${data.count} ${typeLabels[uploadType as keyof typeof typeLabels]}`,
-        variant: "default",
+        title: "הצלחה!",
+        description: result.message,
       });
-      setFile(null);
       
-      // Refresh relevant data
-      if (uploadType === 'settlements') {
-        queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
-      } else if (uploadType === 'contractors') {
-        queryClient.invalidateQueries({ queryKey: ['/api/contractors'] });
-      } else if (uploadType === 'fault-types') {
-        queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
+      if (result.errors && result.errors.length > 0) {
+        toast({
+          title: "התרו שגיאות",
+          description: `${result.errors.length} שורות נכשלו. ראה לוג למידע נוסף.`,
+          variant: "destructive",
+        });
       }
+
+      setSelectedFile(null);
+      setUploadProgress(0);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      
+      // Invalidate queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/settlements"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/regions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sub-regions"] });
+      
+      onUploadComplete?.();
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({
-        title: "שגיאה בהעלאת הקובץ",
+        title: "שגיאה",
         description: error.message,
         variant: "destructive",
       });
+      setUploadProgress(0);
     },
   });
 
-  const handleFileSelect = (selectedFile: File) => {
-    if (!selectedFile.name.match(/\.(xlsx|xls)$/)) {
-      toast({
-        title: "סוג קובץ לא נתמך",
-        description: "אנא בחר קובץ Excel (.xlsx או .xls)",
-        variant: "destructive",
-      });
-      return;
-    }
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const validTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel'
+      ];
+      
+      if (!validTypes.includes(file.type)) {
+        toast({
+          title: "סוג קובץ לא תקין",
+          description: "אנא בחר קובץ Excel (.xlsx או .xls)",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    setFile(selectedFile);
+      // Validate file size (10MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: "קובץ גדול מדי",
+          description: "גודל הקובץ לא יכול לחרוג מ-10MB",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setSelectedFile(file);
+    }
   };
 
   const handleUpload = () => {
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const data = e.target?.result as ArrayBuffer;
-      const base64 = btoa(
-        new Uint8Array(data).reduce((data, byte) => data + String.fromCharCode(byte), '')
-      );
-      uploadMutation.mutate(base64);
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    
-    const droppedFiles = e.dataTransfer.files;
-    if (droppedFiles.length > 0) {
-      handleFileSelect(droppedFiles[0]);
+    if (selectedFile) {
+      uploadMutation.mutate(selectedFile);
     }
   };
 
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      handleFileSelect(selectedFile);
+  const handleClearFile = () => {
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center">
-          <i className="fas fa-upload text-blue-600 mr-2"></i>
-          טעינת נתונים
+        <CardTitle className="flex items-center gap-2">
+          <i className="fas fa-file-excel text-green-600"></i>
+          העלאת קובץ Excel - יישובים
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {!file ? (
-          <div
-            className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-              isDragging 
-                ? 'border-blue-500 bg-blue-50' 
-                : 'border-gray-300 hover:border-blue-500'
-            }`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            data-testid="upload-dropzone"
-          >
-            <i className="fas fa-file-excel text-4xl text-green-600 mb-3"></i>
-            <p className="text-sm text-gray-600 mb-2">גרור קובץ Excel או לחץ לבחירה</p>
-            <Button variant="outline" type="button">
-              בחר קובץ
-            </Button>
+      <CardContent className="space-y-4">
+        <div className="text-sm text-gray-600 space-y-2">
+          <p><strong>פורמט הקובץ:</strong></p>
+          <ul className="list-disc list-inside space-y-1 mr-4">
+            <li>עמודה: "שם יישוב" או "Settlement Name"</li>
+            <li>עמודה: "איזור" או "Region"</li>
+            <li>עמודה: "תת איזור" או "Sub Region"</li>
+            <li>עמודה אופציונלית: "כתובת" או "Address"</li>
+          </ul>
+          <p className="text-xs text-gray-500">
+            המערכת תוסיף קואורדינטות אוטומטית לכל יישוב באמצעות Google Maps API
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <div>
             <input
               ref={fileInputRef}
               type="file"
               accept=".xlsx,.xls"
-              onChange={handleFileInputChange}
+              onChange={handleFileSelect}
               className="hidden"
-              data-testid="file-input"
+              data-testid="input-excel-file"
             />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <i className="fas fa-file-excel text-green-600 text-xl"></i>
-              <div className="flex-1">
-                <p className="font-medium text-gray-900">{file.name}</p>
-                <p className="text-sm text-gray-600">
-                  {(file.size / 1024 / 1024).toFixed(2)} MB
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setFile(null)}
-                data-testid="button-remove-file"
-              >
-                <i className="fas fa-times text-red-600"></i>
-              </Button>
-            </div>
-
-            {/* Upload Type Selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                סוג הקובץ להעלאה
-              </label>
-              <Select value={uploadType} onValueChange={setUploadType}>
-                <SelectTrigger data-testid="select-upload-type">
-                  <SelectValue placeholder="בחר סוג קובץ" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="settlements">יישובים</SelectItem>
-                  <SelectItem value="contractors">קבלנים</SelectItem>
-                  <SelectItem value="fault-types">סוגי פק"עות</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
             <Button
-              onClick={handleUpload}
+              onClick={() => fileInputRef.current?.click()}
               disabled={uploadMutation.isPending}
               className="w-full"
-              data-testid="button-upload"
+              variant="outline"
+              data-testid="button-select-file"
             >
-              {uploadMutation.isPending ? (
-                <>
-                  <i className="fas fa-spinner fa-spin mr-2"></i>
-                  מעלה קובץ...
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-upload mr-2"></i>
-                  העלה קובץ
-                </>
-              )}
+              <i className="fas fa-folder-open ml-2"></i>
+              בחר קובץ Excel
             </Button>
           </div>
-        )}
 
-        <div className="mt-4 text-xs text-gray-500">
-          <p className="font-medium mb-1">עמודות נדרשות בקובץ Excel:</p>
-          {uploadType === 'settlements' && (
-            <p>יישוב, אזור, תת-אזור, כתובת, קואורדינטות, ימי הגעה, סלוטים</p>
+          {selectedFile && (
+            <div className="bg-blue-50 p-3 rounded-lg space-y-2">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="font-medium text-sm">{selectedFile.name}</p>
+                  <p className="text-xs text-gray-500">
+                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                </div>
+                <Badge variant="secondary">Excel</Badge>
+              </div>
+              
+              <div className="flex gap-2">
+                <Button
+                  onClick={handleUpload}
+                  disabled={uploadMutation.isPending}
+                  className="flex-1"
+                  data-testid="button-upload-file"
+                >
+                  {uploadMutation.isPending ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin ml-2"></i>
+                      מעלה קובץ...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-upload ml-2"></i>
+                      העלה קובץ
+                    </>
+                  )}
+                </Button>
+                <Button
+                  onClick={handleClearFile}
+                  disabled={uploadMutation.isPending}
+                  variant="outline"
+                  data-testid="button-clear-file"
+                >
+                  <i className="fas fa-times"></i>
+                </Button>
+              </div>
+            </div>
           )}
-          {uploadType === 'contractors' && (
-            <p>שם קבלן, דוא"ל, טלפון, אזור, עדיפות, שעות עבודה, מקסימום נסיעה, התמחויות</p>
-          )}
-          {uploadType === 'fault-types' && (
-            <p>שם בעברית, שם באנגלית, משך זמן, SLA ימים, תיאור</p>
+
+          {uploadMutation.isPending && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>מעבד קובץ...</span>
+                <span>{uploadProgress}%</span>
+              </div>
+              <Progress value={uploadProgress} className="w-full" />
+            </div>
           )}
         </div>
       </CardContent>
     </Card>
   );
 }
+
+export default ExcelUpload;

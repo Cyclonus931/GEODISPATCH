@@ -17,6 +17,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import SettlementEditModal from "@/components/settlement-edit-modal";
+import ExcelUpload from "@/components/excel-upload";
 import { Settlement, Region, SubRegion } from "@shared/schema";
 
 export default function SettlementsManagement() {
@@ -86,6 +87,15 @@ export default function SettlementsManagement() {
 
   return (
     <div className="space-y-6">
+      {/* Excel Upload Section */}
+      <ExcelUpload 
+        onUploadComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/regions'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/sub-regions'] });
+        }}
+      />
+      
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">

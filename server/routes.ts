@@ -6,10 +6,25 @@ import { loginSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema, insertSystemSettingsSchema } from "@shared/schema";
 import * as XLSX from 'xlsx';
+import multer from 'multer';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+
+  // Multer configuration for file uploads
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+    fileFilter: (req, file, cb) => {
+      if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+          file.mimetype === 'application/vnd.ms-excel') {
+        cb(null, true);
+      } else {
+        cb(new Error('רק קבצי Excel מותרים'));
+      }
+    }
+  });
 
   // Admin middleware for routes
   const requireAdmin = (req: any, res: any, next: any) => {
@@ -319,180 +334,107 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Excel upload (Admin only)
-  app.post('/api/upload/settlements', isAuthenticated, requireAdmin, async (req: any, res) => {
+  // Excel upload route (Admin only)
+  app.post('/api/upload/settlements', isAuthenticated, requireAdmin, upload.single('excel'), async (req: any, res) => {
     try {
-      if (!req.body.fileData) {
-        return res.status(400).json({ message: "No file data provided" });
+      if (!req.file) {
+        return res.status(400).json({ message: "לא הועלה קובץ" });
       }
 
-      // Parse Excel data
-      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
-      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(worksheet);
-
-      // Get existing regions and sub-regions for mapping
-      const regions = await storage.getAllRegions();
-      const subRegions = await storage.getAllSubRegions();
-
-      const settlements = [];
-      for (const row of data) {
-        const rowData = row as Record<string, any>;
-        
-        // Map Hebrew column names to our schema
-        const coords = rowData['קואורדינטות'] ? String(rowData['קואורדינטות']).split(',') : [];
-        const regionName = String(rowData['אזור'] || '');
-        const subRegionName = String(rowData['תת-אזור'] || '');
-        
-        // Find matching region and sub-region
-        const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
-        const subRegion = subRegions.find(sr => sr.nameHebrew === subRegionName || sr.name === subRegionName);
-        
-        const settlement = {
-          nameHebrew: String(rowData['יישוב'] || ''),
-          name: String(rowData['יישוב'] || ''), // Use Hebrew name as fallback
-          regionId: region?.id || null,
-          subRegionId: subRegion?.id || null,
-          address: String(rowData['כתובת'] || ''),
-          latitude: coords[0] ? parseFloat(coords[0]) : null,
-          longitude: coords[1] ? parseFloat(coords[1]) : null,
-          arrivalDays: String(rowData['ימי הגעה'] || ''),
-          workingHours: '08:00-17:00', // Default
-          availableSlots: rowData['סלוטים'] ? parseInt(String(rowData['סלוטים'])) : 8,
-        };
-
-        if (settlement.nameHebrew) {
-          settlements.push(settlement);
-        }
+      // Parse Excel file
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      
+      // Convert to JSON
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+      
+      if (!jsonData.length) {
+        return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
       }
 
-      // Save settlements to database
-      const savedSettlements = [];
-      for (const settlement of settlements) {
+      let processed = 0;
+      let errors: string[] = [];
+      let geocodingResults = { success: 0, failed: 0 };
+
+      // Process each row
+      for (const row: any of jsonData) {
         try {
-          const saved = await storage.createSettlement(settlement);
-          savedSettlements.push(saved);
-        } catch (error) {
-          console.error(`Error saving settlement ${settlement.nameHebrew}:`, error);
+          // Map Excel columns to our schema (adjust based on your Excel structure)
+          const settlementData = {
+            name: row['Settlement Name'] || row['שם יישוב'] || row.name || '',
+            nameHebrew: row['Hebrew Name'] || row['שם עברי'] || row.nameHebrew || row['Settlement Name'] || row['שם יישוב'] || '',
+            regionId: row['Region'] || row['איזור'] || row.region ? 
+              await storage.getOrCreateRegionId(row['Region'] || row['איזור'] || row.region) : null,
+            subRegionId: row['Sub Region'] || row['תת איזור'] || row.subRegion ? 
+              await storage.getOrCreateSubRegionId(
+                row['Sub Region'] || row['תת איזור'] || row.subRegion, 
+                await storage.getOrCreateRegionId(row['Region'] || row['איזור'] || row.region || '')
+              ) : null,
+            address: row['Address'] || row['כתובת'] || row.address || '',
+            workingHours: row['Working Hours'] || row['שעות עבודה'] || '08:00-17:00',
+            availableSlots: parseInt(row['Available Slots'] || row['משבצות זמינות'] || '8'),
+          };
+
+          // Validate required fields
+          if (!settlementData.name || !settlementData.nameHebrew) {
+            errors.push(`שורה ${processed + 1}: שם יישוב חסר`);
+            continue;
+          }
+
+          // Create settlement
+          const settlement = await storage.createSettlement(settlementData);
+          processed++;
+
+          // Try to geocode
+          if (settlementData.address || settlementData.nameHebrew) {
+            try {
+              // Simplified geocoding using Google Maps API
+              const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+              if (!apiKey) {
+                geocodingResults.failed++;
+                continue;
+              }
+              const addressToGeocode = settlementData.address || `${settlementData.nameHebrew}, Israel`;
+              
+              const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addressToGeocode)}&key=${apiKey}`;
+              const response = await fetch(geocodeUrl);
+              const data = await response.json();
+
+              if (data.status === 'OK' && data.results.length > 0) {
+                const location = data.results[0].geometry.location;
+                await storage.updateSettlement(settlement.id, {
+                  latitude: location.lat,
+                  longitude: location.lng,
+                  address: data.results[0].formatted_address
+                });
+                geocodingResults.success++;
+              } else {
+                geocodingResults.failed++;
+              }
+            } catch (geocodeError) {
+              geocodingResults.failed++;
+            }
+          }
+
+        } catch (error: any) {
+          errors.push(`שורה ${processed + 1}: ${error.message}`);
         }
       }
 
       // Log activity
-      await storage.logActivity(req.user.id, 'BULK_UPLOAD_SETTLEMENTS', 'settlement', '', { count: savedSettlements.length });
+      await storage.logActivity(req.user.id, 'UPLOAD_SETTLEMENTS_EXCEL', 'settlements', 'bulk');
 
-      res.json({ message: `Successfully uploaded ${savedSettlements.length} settlements`, count: savedSettlements.length });
+      res.json({
+        message: `עובדו ${processed} יישובים בהצלחה`,
+        processed,
+        geocoding: geocodingResults,
+        errors: errors.slice(0, 10) // Return first 10 errors
+      });
+
     } catch (error) {
-      console.error("Error uploading settlements:", error);
-      res.status(500).json({ message: "Failed to upload settlements" });
-    }
-  });
-
-  // Contractors upload
-  app.post('/api/upload/contractors', isAuthenticated, requireAdmin, async (req: any, res) => {
-    try {
-      if (!req.body.fileData) {
-        return res.status(400).json({ message: "No file data provided" });
-      }
-
-      // Parse Excel data
-      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
-      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(worksheet);
-
-      // Get existing regions for mapping
-      const regions = await storage.getAllRegions();
-
-      const contractors = [];
-      for (const row of data) {
-        const rowData = row as Record<string, any>;
-        
-        const regionName = String(rowData['אזור'] || '');
-        const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
-        
-        const contractor = {
-          name: String(rowData['שם קבלן'] || ''),
-          email: String(rowData['דוא"ל'] || ''),
-          phone: String(rowData['טלפון'] || ''),
-          regionId: region?.id || null,
-          priority: (String(rowData['עדיפות'] || 'normal')).toLowerCase(),
-          workingHours: String(rowData['שעות עבודה'] || '08:00-17:00'),
-          maxTravelMinutes: rowData['מקסימום נסיעה'] ? parseInt(String(rowData['מקסימום נסיעה'])) : 40,
-          specialties: rowData['התמחויות'] ? String(rowData['התמחויות']).split(',').map(s => s.trim()) : [],
-        };
-
-        if (contractor.name) {
-          contractors.push(contractor);
-        }
-      }
-
-      // Save contractors to database
-      const savedContractors = [];
-      for (const contractor of contractors) {
-        try {
-          const saved = await storage.createContractor(contractor);
-          savedContractors.push(saved);
-        } catch (error) {
-          console.error(`Error saving contractor ${contractor.name}:`, error);
-        }
-      }
-
-      // Log activity
-      await storage.logActivity(req.user.id, 'BULK_UPLOAD_CONTRACTORS', 'contractor', '', { count: savedContractors.length });
-
-      res.json({ message: `Successfully uploaded ${savedContractors.length} contractors`, count: savedContractors.length });
-    } catch (error) {
-      console.error("Error uploading contractors:", error);
-      res.status(500).json({ message: "Failed to upload contractors" });
-    }
-  });
-
-  // Fault types upload
-  app.post('/api/upload/fault-types', isAuthenticated, requireAdmin, async (req: any, res) => {
-    try {
-      if (!req.body.fileData) {
-        return res.status(400).json({ message: "No file data provided" });
-      }
-
-      // Parse Excel data
-      const workbook = XLSX.read(req.body.fileData, { type: 'base64' });
-      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(worksheet);
-
-      const faultTypes = [];
-      for (const row of data) {
-        const rowData = row as Record<string, any>;
-        
-        const faultType = {
-          name: String(rowData['שם באנגלית'] || rowData['שם'] || ''),
-          nameHebrew: String(rowData['שם בעברית'] || rowData['שם'] || ''),
-          durationMinutes: rowData['משך זמן'] ? parseInt(String(rowData['משך זמן'])) : 60,
-          slaDays: rowData['SLA ימים'] ? parseInt(String(rowData['SLA ימים'])) : 1,
-          description: String(rowData['תיאור'] || ''),
-        };
-
-        if (faultType.name || faultType.nameHebrew) {
-          faultTypes.push(faultType);
-        }
-      }
-
-      // Save fault types to database
-      const savedFaultTypes = [];
-      for (const faultType of faultTypes) {
-        try {
-          const saved = await storage.createFaultType(faultType);
-          savedFaultTypes.push(saved);
-        } catch (error) {
-          console.error(`Error saving fault type ${faultType.nameHebrew}:`, error);
-        }
-      }
-
-      // Log activity
-      await storage.logActivity(req.user.id, 'BULK_UPLOAD_FAULT_TYPES', 'faulttype', '', { count: savedFaultTypes.length });
-
-      res.json({ message: `Successfully uploaded ${savedFaultTypes.length} fault types`, count: savedFaultTypes.length });
-    } catch (error) {
-      console.error("Error uploading fault types:", error);
-      res.status(500).json({ message: "Failed to upload fault types" });
+      console.error("Excel upload error:", error);
+      res.status(500).json({ message: "שגיאה בעיבוד קובץ Excel" });
     }
   });
 

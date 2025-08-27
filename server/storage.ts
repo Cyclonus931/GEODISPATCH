@@ -44,6 +44,8 @@ export interface IStorage {
   getSubRegionsByRegion(regionId: string): Promise<SubRegion[]>;
   createRegion(region: InsertRegion): Promise<Region>;
   createSubRegion(subRegion: InsertSubRegion): Promise<SubRegion>;
+  getOrCreateRegionId(name: string): Promise<string>;
+  getOrCreateSubRegionId(name: string, regionId: string): Promise<string>;
   
   // Settlement operations
   getAllSettlements(): Promise<Settlement[]>;
@@ -147,6 +149,75 @@ export class DatabaseStorage implements IStorage {
   async createSubRegion(subRegion: InsertSubRegion): Promise<SubRegion> {
     const [created] = await db.insert(subRegions).values(subRegion).returning();
     return created;
+  }
+
+  async getOrCreateRegionId(name: string): Promise<string> {
+    if (!name || name.trim() === '') {
+      throw new Error('Region name cannot be empty');
+    }
+
+    // Try to find existing region by Hebrew name or English name
+    const [existing] = await db
+      .select()
+      .from(regions)
+      .where(or(eq(regions.nameHebrew, name), eq(regions.name, name)));
+
+    if (existing) {
+      return existing.id;
+    }
+
+    // Create new region
+    const [created] = await db
+      .insert(regions)
+      .values({
+        name: name,
+        nameHebrew: name,
+      })
+      .returning();
+
+    return created.id;
+  }
+
+  async getOrCreateSubRegionId(name: string, regionId: string): Promise<string> {
+    if (!name || name.trim() === '') {
+      throw new Error('Sub-region name cannot be empty');
+    }
+
+    // Try to find existing sub-region by Hebrew name or English name within the region
+    const [existing] = await db
+      .select()
+      .from(subRegions)
+      .where(
+        and(
+          eq(subRegions.regionId, regionId),
+          or(eq(subRegions.nameHebrew, name), eq(subRegions.name, name))
+        )
+      );
+
+    if (existing) {
+      return existing.id;
+    }
+
+    // Generate random color for new sub-region
+    const colors = [
+      '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7',
+      '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9',
+      '#F8C471', '#82E0AA', '#F1948A', '#85C1E9', '#F4D03F'
+    ];
+    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+
+    // Create new sub-region
+    const [created] = await db
+      .insert(subRegions)
+      .values({
+        name: name,
+        nameHebrew: name,
+        regionId: regionId,
+        color: randomColor,
+      })
+      .returning();
+
+    return created.id;
   }
 
   // Settlement operations
