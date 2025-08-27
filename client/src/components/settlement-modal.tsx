@@ -58,22 +58,24 @@ export default function SettlementModal({ settlement, onClose }: SettlementModal
                 <div className="flex justify-between">
                   <span className="text-gray-600">אזור:</span>
                   <span className="font-medium">
-                    {region?.nameHebrew || region?.name || '-'}
+                    {region?.nameHebrew || region?.name || 'לא מוגדר'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">תת-אזור:</span>
                   <div className="flex items-center gap-2">
-                    {subRegion && (
+                    {subRegion ? (
                       <>
                         <div 
                           className="w-3 h-3 rounded-full"
                           style={{ backgroundColor: subRegion.color }}
                         ></div>
                         <span className="font-medium">
-                          {subRegion.nameHebrew}
+                          {subRegion.nameHebrew || subRegion.name}
                         </span>
                       </>
+                    ) : (
+                      <span className="font-medium">לא מוגדר</span>
                     )}
                   </div>
                 </div>
@@ -108,12 +110,6 @@ export default function SettlementModal({ settlement, onClose }: SettlementModal
                   <span className="text-gray-600">שעות פעילות:</span>
                   <Badge variant="outline">
                     {settlement.workingHours || '-'}
-                  </Badge>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">סלוטים זמינים:</span>
-                  <Badge variant="secondary">
-                    {settlement.availableSlots}
                   </Badge>
                 </div>
               </div>

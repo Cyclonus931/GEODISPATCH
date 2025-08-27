@@ -267,7 +267,7 @@ export default function SettlementsManagement() {
                         <div className="flex-1">
                           <h4 className="font-medium">{settlement.nameHebrew || settlement.name}</h4>
                           <div className="text-sm text-gray-600 space-y-1">
-                            {region && <div>אזור: {region.nameHebrew}</div>}
+                            {region && <div>אזור: {region.nameHebrew || region.name}</div>}
                             {subRegion && (
                               <div className="flex items-center gap-2">
                                 <div 
