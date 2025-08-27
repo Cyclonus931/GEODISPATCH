@@ -143,57 +143,40 @@ export default function ManagementView() {
   });
 
   const createFaultTypeMutation = useMutation({
-    mutationFn: async (data: any) => {
-      if (editingFaultType) {
-        const response = await apiRequest('PUT', `/api/fault-types/${editingFaultType.id}`, data);
-        return response.json();
-      } else {
-        const response = await apiRequest('POST', '/api/fault-types', data);
-        return response.json();
+    mutationFn: async (faultTypeData: any) => {
+      const url = editingFaultType ? `/api/fault-types/${editingFaultType.id}` : '/api/fault-types';
+      const method = editingFaultType ? 'PUT' : 'POST';
+      const response = await apiRequest(method, url, faultTypeData);
+      if (!response.ok) {
+        throw new Error(await response.text());
       }
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
-      setShowFaultTypeDialog(false);
+      setFaultTypeForm({ name: '', nameHebrew: '', durationMinutes: 60, slaDays: 1 });
       setEditingFaultType(null);
-      setFaultTypeForm({
-        name: '',
-        nameHebrew: '',
-        durationMinutes: 60,
-        slaDays: 1,
-      });
-      toast({
-        title: editingFaultType ? "סוג פק\"ע עודכן בהצלחה" : "סוג פק\"ע נוסף בהצלחה",
-        description: editingFaultType ? "סוג הפק\"ע עודכן במערכת" : "סוג הפק\"ע החדש נוסף למערכת",
-      });
+      setShowFaultTypeDialog(false);
+      toast({ title: "הצלחה", description: editingFaultType ? "סוג פק\"ע עודכן בהצלחה" : "סוג פק\"ע נוצר בהצלחה" });
     },
-    onError: (error) => {
-      toast({
-        title: editingFaultType ? "שגיאה בעדכון סוג פק\"ע" : "שגיאה בהוספת סוג פק\"ע",
-        description: error.message,
-        variant: "destructive",
-      });
+    onError: (error: any) => {
+      toast({ title: "שגיאה", description: error.message, variant: "destructive" });
     },
   });
 
   const deleteFaultTypeMutation = useMutation({
     mutationFn: async (id: string) => {
-      const response = await apiRequest('DELETE', `/api/fault-types/${id}`, {});
-      return response.json();
+      const response = await apiRequest('DELETE', `/api/fault-types/${id}`);
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
-      toast({
-        title: "סוג פק\"ע הוסר בהצלחה",
-        description: "סוג הפק\"ע הוסר מהמערכת",
-      });
+      toast({ title: "הצלחה", description: "סוג פק\"ע נמחק בהצלחה" });
     },
-    onError: (error) => {
-      toast({
-        title: "שגיאה בהסרת סוג פק\"ע",
-        description: error.message,
-        variant: "destructive",
-      });
+    onError: (error: any) => {
+      toast({ title: "שגיאה", description: error.message, variant: "destructive" });
     },
   });
 
@@ -218,6 +201,11 @@ export default function ManagementView() {
       slaDays: 1,
     });
   };
+
+  const handleDeleteFaultType = (id: string) => {
+    deleteFaultTypeMutation.mutate(id);
+  };
+
 
   const systemSettingsMutation = useMutation({
     mutationFn: async (settings: any) => {
@@ -557,7 +545,7 @@ export default function ManagementView() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteFaultTypeMutation.mutate(faultType.id)}
+                        onClick={() => handleDeleteFaultType(faultType.id)}
                         disabled={deleteFaultTypeMutation.isPending}
                         data-testid={`button-delete-fault-type-${faultType.id}`}
                       >
