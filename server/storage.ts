@@ -152,7 +152,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrCreateRegionId(name: string): Promise<string> {
-    if (!name || name.trim() === '') {
+    if (!name || typeof name !== 'string' || name.trim() === '') {
       throw new Error('Region name cannot be empty');
     }
 
@@ -179,7 +179,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrCreateSubRegionId(name: string, regionId: string): Promise<string> {
-    if (!name || name.trim() === '') {
+    if (!name || typeof name !== 'string' || name.trim() === '') {
       throw new Error('Sub-region name cannot be empty');
     }
 

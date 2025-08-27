@@ -362,17 +362,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           // Map Excel columns to our schema (adjust based on your Excel structure)
           const settlementData = {
-            name: row['Settlement Name'] || row['שם יישוב'] || row.name || '',
-            nameHebrew: row['Hebrew Name'] || row['שם עברי'] || row.nameHebrew || row['Settlement Name'] || row['שם יישוב'] || '',
+            name: String(row['Settlement Name'] || row['שם יישוב'] || row.name || ''),
+            nameHebrew: String(row['Hebrew Name'] || row['שם עברי'] || row.nameHebrew || row['Settlement Name'] || row['שם יישוב'] || ''),
             regionId: row['Region'] || row['איזור'] || row.region ? 
-              await storage.getOrCreateRegionId(row['Region'] || row['איזור'] || row.region) : null,
+              await storage.getOrCreateRegionId(String(row['Region'] || row['איזור'] || row.region)) : null,
             subRegionId: row['Sub Region'] || row['תת איזור'] || row.subRegion ? 
               await storage.getOrCreateSubRegionId(
-                row['Sub Region'] || row['תת איזור'] || row.subRegion, 
-                await storage.getOrCreateRegionId(row['Region'] || row['איזור'] || row.region || '')
+                String(row['Sub Region'] || row['תת איזור'] || row.subRegion), 
+                await storage.getOrCreateRegionId(String(row['Region'] || row['איזור'] || row.region || ''))
               ) : null,
-            address: row['Address'] || row['כתובת'] || row.address || '',
-            workingHours: row['Working Hours'] || row['שעות עבודה'] || '08:00-17:00',
+            address: String(row['Address'] || row['כתובת'] || row.address || ''),
+            workingHours: String(row['Working Hours'] || row['שעות עבודה'] || '08:00-17:00'),
             availableSlots: parseInt(row['Available Slots'] || row['משבצות זמינות'] || '8'),
           };
 
