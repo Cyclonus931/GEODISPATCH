@@ -1,226 +1,85 @@
-
-import { useState, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { FileSpreadsheet } from "lucide-react";
 
 interface FaultTypesExcelUploadProps {
-  onUploadComplete?: () => void;
+  onUploadComplete: () => void;
 }
 
-interface UploadResult {
-  message: string;
-  processed: number;
-  errors: string[];
-}
-
-function FaultTypesExcelUpload({ onUploadComplete }: FaultTypesExcelUploadProps) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+export default function FaultTypesExcelUpload({ onUploadComplete }: FaultTypesExcelUploadProps) {
+  const [file, setFile] = useState<File | null>(null);
   const { toast } = useToast();
 
   const uploadMutation = useMutation({
-    mutationFn: async (file: File): Promise<UploadResult> => {
-      const formData = new FormData();
-      formData.append('excel', file);
-
-      setUploadProgress(20);
-
-      const response = await fetch('/api/upload/fault-types', {
-        method: 'POST',
-        body: formData,
-      });
-
-      setUploadProgress(60);
-
+    mutationFn: async (formData: FormData) => {
+      const response = await apiRequest('POST', '/api/fault-types/upload-excel', formData);
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'שגיאה בהעלאת הקובץ');
+        throw new Error(await response.text());
       }
-
-      setUploadProgress(100);
       return response.json();
     },
-    onSuccess: (result) => {
-      if (result.errors && result.errors.length > 0) {
-        toast({
-          title: "שגיאות בעיבוד",
-          description: (
-            <div className="space-y-1">
-              <p>{result.message}</p>
-              <div className="text-sm max-h-32 overflow-y-auto">
-                {result.errors.map((error: string, index: number) => (
-                  <div key={index} className="text-red-200">• {error}</div>
-                ))}
-              </div>
-            </div>
-          ),
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "הועלה בהצלחה!",
-          description: result.message,
-        });
-      }
-
-      setSelectedFile(null);
-      setUploadProgress(0);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-
-      onUploadComplete?.();
-    },
-    onError: (error: Error) => {
+    onSuccess: () => {
       toast({
-        title: "שגיאה",
-        description: error.message,
+        title: "העלאת קבצים הצליחה",
+        description: "סוגי הפקעות עודכנו בהצלחה מקובץ האקסל.",
+      });
+      setFile(null);
+      onUploadComplete();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "שגיאה בהעלאת קבצים",
+        description: error.message || "נא לנסות שוב",
         variant: "destructive",
       });
-      setUploadProgress(0);
     },
   });
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      // Validate file type
-      const validTypes = [
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-excel'
-      ];
-
-      if (!validTypes.includes(file.type)) {
-        toast({
-          title: "סוג קובץ לא תקין",
-          description: "אנא בחר קובץ Excel (.xlsx או .xls)",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      // Validate file size (10MB limit)
-      if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "קובץ גדול מדי",
-          description: "גודל הקובץ לא יכול לחרוג מ-10MB",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setSelectedFile(file);
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) {
+      setFile(event.target.files[0]);
     }
   };
 
   const handleUpload = () => {
-    if (selectedFile) {
-      uploadMutation.mutate(selectedFile);
+    if (!file) {
+      toast({
+        title: "שגיאה",
+        description: "בחר קובץ להעלאה",
+        variant: "destructive",
+      });
+      return;
     }
-  };
-
-  const handleClearFile = () => {
-    setSelectedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    const formData = new FormData();
+    formData.append('file', file);
+    uploadMutation.mutate(formData);
   };
 
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-4">
-        <div className="text-sm text-gray-600 space-y-2">
-          <p><strong>פורמט הקובץ (בדיוק לפי הסדר):</strong></p>
-          <ul className="list-disc list-inside space-y-1 mr-4">
-            <li>עמודה A: "סוג פק"ע" - שם סוג הפק"ע</li>
-            <li>עמודה B: "משך טיפול בדקות" - זמן הטיפול בדקות (1-1440)</li>
-            <li>עמודה C: "מקסימלי בימי עסקים" - SLA בימי עסקים (1-30)</li>
-          </ul>
-        </div>
-
-        <div className="space-y-3">
-          <div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              onChange={handleFileSelect}
-              className="hidden"
-              data-testid="input-fault-types-excel-file"
-            />
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadMutation.isPending}
-              className="w-full"
-              variant="outline"
-              data-testid="button-select-fault-types-file"
-            >
-              <i className="fas fa-folder-open ml-2"></i>
-              בחר קובץ Excel - סוגי פק"עות
-            </Button>
-          </div>
-
-          {selectedFile && (
-            <div className="bg-blue-50 p-3 rounded-lg space-y-2">
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="font-medium text-sm">{selectedFile.name}</p>
-                  <p className="text-xs text-gray-500">
-                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-                  </p>
-                </div>
-                <Badge variant="secondary">Excel</Badge>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  onClick={handleUpload}
-                  disabled={uploadMutation.isPending}
-                  className="flex-1"
-                  data-testid="button-upload-fault-types-file"
-                >
-                  {uploadMutation.isPending ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin ml-2"></i>
-                      מעלה קובץ...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-upload ml-2"></i>
-                      העלה קובץ
-                    </>
-                  )}
-                </Button>
-                <Button
-                  onClick={handleClearFile}
-                  disabled={uploadMutation.isPending}
-                  variant="outline"
-                  data-testid="button-clear-fault-types-file"
-                >
-                  <i className="fas fa-times"></i>
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {uploadMutation.isPending && (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>מעבד קובץ...</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <Progress value={uploadProgress} className="w-full" />
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex items-center space-x-4 p-4 border border-dashed border-gray-300 rounded-md bg-gray-50">
+      <Input
+        type="file"
+        accept=".xlsx, .xls"
+        onChange={handleFileChange}
+        className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+      />
+      <Button
+        onClick={handleUpload}
+        disabled={!file || uploadMutation.isPending}
+        className="bg-blue-600 hover:bg-blue-700"
+      >
+        {uploadMutation.isPending ? 'מעלה...' : (
+          <>
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            העלאת אקסל
+          </>
+        )}
+      </Button>
+      {file && <span className="text-sm text-gray-700">{file.name}</span>}
+    </div>
   );
 }
-
-export default FaultTypesExcelUpload;

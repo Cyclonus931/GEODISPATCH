@@ -335,7 +335,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Excel upload route for fault types (Admin only)
-  app.post('/api/upload/fault-types', isAuthenticated, requireAdmin, upload.single('excel'), async (req: any, res) => {
+  app.post('/api/fault-types/upload-excel', isAuthenticated, requireAdmin, upload.single('file'), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "לא הועלה קובץ" });

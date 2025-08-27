@@ -65,7 +65,7 @@ export default function SettlementModal({ settlement, onClose }: SettlementModal
                   <span className="text-gray-600">תת-אזור:</span>
                   <div className="flex items-center gap-2">
                     {subRegion ? (
-                      <>
+                      <div className="flex items-center gap-2">
                         <div 
                           className="w-3 h-3 rounded-full"
                           style={{ backgroundColor: subRegion.color }}
@@ -73,7 +73,7 @@ export default function SettlementModal({ settlement, onClose }: SettlementModal
                         <span className="font-medium">
                           {subRegion.nameHebrew || subRegion.name}
                         </span>
-                      </>
+                      </div>
                     ) : (
                       <span className="font-medium">לא מוגדר</span>
                     )}
