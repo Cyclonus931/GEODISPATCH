@@ -122,7 +122,7 @@ export default function SettlementsManagement() {
           queryClient.invalidateQueries({ queryKey: ['/api/sub-regions'] });
         }}
       />
-      
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
@@ -131,7 +131,7 @@ export default function SettlementsManagement() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          
+
           {/* Statistics */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-blue-50 p-4 rounded-lg">
@@ -226,7 +226,7 @@ export default function SettlementsManagement() {
             <div>רשימת יישובים לעריכה</div>
             <Badge variant="secondary">{filteredSettlements.length} יישובים</Badge>
           </CardTitle>
-          
+
           {/* Search Bar */}
           <div className="mt-4">
             <div className="relative">
@@ -242,7 +242,7 @@ export default function SettlementsManagement() {
             </div>
           </div>
         </CardHeader>
-        
+
         <CardContent>
           {filteredSettlements.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
@@ -257,7 +257,7 @@ export default function SettlementsManagement() {
                   const region = regions.find(r => r.id === settlement.regionId);
                   const subRegion = subRegions.find(sr => sr.id === settlement.subRegionId);
                   const hasCoords = settlement.latitude && settlement.longitude;
-                  
+
                   return (
                     <div 
                       key={settlement.id} 
@@ -274,16 +274,17 @@ export default function SettlementsManagement() {
                                   className="w-3 h-3 rounded-full"
                                   style={{ backgroundColor: subRegion.color }}
                                 ></div>
-                                {subRegion.nameHebrew}
+                                <div>תת-אזור: {subRegion.nameHebrew || subRegion.name}</div>
                               </div>
                             )}
-                            <div className="flex items-center gap-2">
-                              <i className={`fas fa-map-marker-alt ${hasCoords ? 'text-green-600' : 'text-gray-400'}`}></i>
-                              {hasCoords ? 'יש קואורדינטות' : 'אין קואורדינטות'}
-                            </div>
+                            {hasCoords && (
+                              <div className="text-xs text-blue-600">
+                                קואורדינטות: {settlement.latitude?.toFixed(6)}, {settlement.longitude?.toFixed(6)}
+                              </div>
+                            )}
                           </div>
                         </div>
-                        
+
                         <Button
                           size="sm"
                           variant="outline"
@@ -297,14 +298,14 @@ export default function SettlementsManagement() {
                   );
                 })}
               </div>
-              
+
               {/* Pagination */}
               {totalPages > 1 && (
                 <div className="flex items-center justify-between mt-6 pt-4 border-t">
                   <div className="text-sm text-gray-600">
                     מוצגים {startIndex + 1}-{Math.min(endIndex, filteredSettlements.length)} מתוך {filteredSettlements.length} יישובים
                   </div>
-                  
+
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -315,7 +316,7 @@ export default function SettlementsManagement() {
                     >
                       <i className="fas fa-angle-double-right"></i>
                     </Button>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -325,7 +326,7 @@ export default function SettlementsManagement() {
                     >
                       <i className="fas fa-angle-right"></i>
                     </Button>
-                    
+
                     <div className="flex items-center gap-1">
                       {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                         let pageNum;
@@ -338,7 +339,7 @@ export default function SettlementsManagement() {
                         } else {
                           pageNum = currentPage - 2 + i;
                         }
-                        
+
                         return (
                           <Button
                             key={pageNum}
@@ -353,7 +354,7 @@ export default function SettlementsManagement() {
                         );
                       })}
                     </div>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -363,7 +364,7 @@ export default function SettlementsManagement() {
                     >
                       <i className="fas fa-angle-left"></i>
                     </Button>
-                    
+
                     <Button
                       variant="outline"
                       size="sm"

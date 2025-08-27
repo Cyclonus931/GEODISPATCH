@@ -130,9 +130,8 @@ export class ExcelService {
       'אזור': settlement.region?.nameHebrew || settlement.region?.name || '',
       'תת-אזור': settlement.subRegion?.nameHebrew || settlement.subRegion?.name || '',
       'כתובת': settlement.address || '',
-      'קואורדינטות': settlement.latitude && settlement.longitude 
-        ? `${settlement.latitude},${settlement.longitude}` 
-        : '',
+      'קו רוחב': settlement.latitude || '',
+      'קו אורך': settlement.longitude || '',
       'ימי הגעה': settlement.arrivalDays || '',
       'שעות עבודה': settlement.workingHours || '',
       'סלוטים זמינים': settlement.availableSlots || 0,

@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Settlement, Region, SubRegion } from "@shared/schema";
+import apiRequest from "@/lib/axios";
 
 interface SettlementEditModalProps {
   settlement: Settlement | null;
@@ -43,6 +44,19 @@ const WORK_HOURS_OPTIONS = [
   "מותאם אישית"
 ];
 
+interface FormData {
+  name: string;
+  nameHebrew: string;
+  regionId: string;
+  subRegionId: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  arrivalDays: string;
+  workingHours: string;
+  availableSlots: number;
+}
+
 export default function SettlementEditModal({
   settlement,
   regions,
@@ -53,28 +67,57 @@ export default function SettlementEditModal({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [formData, setFormData] = useState({
-    nameHebrew: settlement?.nameHebrew || "",
+  const [formData, setFormData] = useState<FormData>({
     name: settlement?.name || "",
+    nameHebrew: settlement?.nameHebrew || "",
     regionId: settlement?.regionId || "",
     subRegionId: settlement?.subRegionId || "",
     address: settlement?.address || "",
-    latitude: settlement?.latitude?.toFixed(6) || "",
-    longitude: settlement?.longitude?.toFixed(6) || "",
+    latitude: settlement?.latitude ?? null,
+    longitude: settlement?.longitude ?? null,
     arrivalDays: settlement?.arrivalDays || "",
-    workingHours: settlement?.workingHours || "08:00-18:00",
+    workingHours: settlement?.workingHours || "08:00-17:00",
+    availableSlots: settlement?.availableSlots || 8,
     customWorkingHours: "",
   });
 
-  const [selectedWorkDays, setSelectedWorkDays] = useState<string[]>([
-    'ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי'
-  ]);
+  const [selectedWorkDays, setSelectedWorkDays] = useState<string[]>([]);
 
-  // Parse existing arrival days
+  // Parse existing arrival days and set initial form data
   useEffect(() => {
-    if (settlement?.arrivalDays) {
-      const days = settlement.arrivalDays.split(',').map(d => d.trim());
-      setSelectedWorkDays(days);
+    if (settlement) {
+      setFormData({
+        name: settlement.name || '',
+        nameHebrew: settlement.nameHebrew || '',
+        regionId: settlement.regionId || '',
+        subRegionId: settlement.subRegionId || '',
+        address: settlement.address || '',
+        latitude: settlement.latitude ?? null,
+        longitude: settlement.longitude ?? null,
+        arrivalDays: settlement.arrivalDays || '',
+        workingHours: settlement.workingHours || '08:00-17:00',
+        availableSlots: settlement.availableSlots || 8,
+        customWorkingHours: settlement.workingHours === "מותאם אישית" ? "" : settlement.workingHours || "",
+      });
+      if (settlement.arrivalDays) {
+        const days = settlement.arrivalDays.split(',').map(d => d.trim());
+        setSelectedWorkDays(days);
+      }
+    } else {
+      setFormData({
+        name: '',
+        nameHebrew: '',
+        regionId: '',
+        subRegionId: '',
+        address: '',
+        latitude: null,
+        longitude: null,
+        arrivalDays: '',
+        workingHours: '08:00-17:00',
+        availableSlots: 8,
+        customWorkingHours: "",
+      });
+      setSelectedWorkDays([]);
     }
   }, [settlement]);
 
@@ -153,8 +196,8 @@ export default function SettlementEditModal({
 
       const updateData = {
         ...formData,
-        latitude: formData.latitude ? parseFloat(formData.latitude) : null,
-        longitude: formData.longitude ? parseFloat(formData.longitude) : null,
+        latitude: formData.latitude ? parseFloat(formData.latitude.toString()) : null,
+        longitude: formData.longitude ? parseFloat(formData.longitude.toString()) : null,
         arrivalDays: selectedWorkDays.join(', '),
         workingHours: workingHours,
       };
@@ -189,7 +232,7 @@ export default function SettlementEditModal({
     }
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: keyof FormData, value: string | number | null) => {
     setFormData(prev => ({ ...prev, [field]: value }));
 
     // Reset sub-region when region changes
@@ -307,22 +350,26 @@ export default function SettlementEditModal({
                 <Label htmlFor="latitude">קו רוחב (Latitude)</Label>
                 <Input
                   id="latitude"
+                  name="latitude"
                   type="number"
                   step="0.000001"
-                  value={formData.latitude}
-                  onChange={(e) => setFormData(prev => ({ ...prev, latitude: e.target.value }))}
+                  value={formData.latitude === null ? '' : formData.latitude}
+                  onChange={(e) => handleInputChange('latitude', e.target.value ? parseFloat(e.target.value) : null)}
                   placeholder="31.500000"
+                  data-testid="input-latitude"
                 />
               </div>
               <div>
                 <Label htmlFor="longitude">קו אורך (Longitude)</Label>
                 <Input
                   id="longitude"
+                  name="longitude"
                   type="number"
                   step="0.000001"
-                  value={formData.longitude}
-                  onChange={(e) => setFormData(prev => ({ ...prev, longitude: e.target.value }))}
+                  value={formData.longitude === null ? '' : formData.longitude}
+                  onChange={(e) => handleInputChange('longitude', e.target.value ? parseFloat(e.target.value) : null)}
                   placeholder="34.750000"
+                  data-testid="input-longitude"
                 />
               </div>
             </div>
@@ -355,7 +402,12 @@ export default function SettlementEditModal({
               <Label htmlFor="workingHours">שעות עבודה</Label>
               <Select
                 value={formData.workingHours}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, workingHours: value }))}
+                onValueChange={(value) => {
+                  handleInputChange('workingHours', value);
+                  if (value !== "מותאם אישית") {
+                    setFormData(prev => ({ ...prev, customWorkingHours: "" }));
+                  }
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="בחר שעות עבודה" />
@@ -385,10 +437,10 @@ export default function SettlementEditModal({
             </Button>
             <Button
               type="submit"
-              disabled={updateMutation.isPending}
+              disabled={updateMutation.isPending || geocodeMutation.isPending}
               data-testid="button-save"
             >
-              {updateMutation.isPending ? (
+              {updateMutation.isPending || geocodeMutation.isPending ? (
                 <>
                   <i className="fas fa-spinner fa-spin mr-2"></i>
                   שומר...
