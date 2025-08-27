@@ -31,25 +31,39 @@ export class ExcelService {
     try {
       const workbook = XLSX.read(fileBuffer, { type: 'array' });
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const data: SettlementData[] = XLSX.utils.sheet_to_json(worksheet);
+      
+      // Parse with header row included to see exact column names
+      const data = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
 
-      return data.map(row => {
-        const coordinates = this.parseCoordinates(row.קואורדינטות);
+      console.log('Excel columns found:', Object.keys(data[0] || {}));
+      console.log('First few rows:', data.slice(0, 3));
+
+      return data.map((row: any) => {
+        // Handle various possible column names
+        const settlementName = String(row['יישוב'] || row['שם יישוב'] || row['Settlement Name'] || '').trim();
+        const regionName = String(row['אזור'] || row['איזור'] || row['Region'] || '').trim();
+        const subRegionName = String(row['תת-אזור'] || row['תת איזור'] || row['Sub Region'] || '').trim();
+        const address = String(row['כתובת'] || row['Address'] || '').trim();
+        const coordinates = this.parseCoordinates(row['קואורדינטות'] || row['Coordinates'] || '');
+        const arrivalDays = String(row['ימי הגעה'] || row['Arrival Days'] || '').trim();
+        const contractor1 = String(row['קבלן 1'] || row['Contractor 1'] || '').trim();
+        const contractor2 = String(row['קבלן 2'] || row['Contractor 2'] || '').trim();
+        const slots = this.parseSlots(row['סלוטים'] || row['Slots'] || row['Available Slots'] || '8');
         
         return {
-          nameHebrew: row.יישוב || '',
-          name: row.יישוב || '', // Use Hebrew name as fallback
-          region: row.אזור || '',
-          subRegion: row['תת-אזור'] || '',
-          address: row.כתובת || '',
+          nameHebrew: settlementName,
+          name: settlementName,
+          region: regionName,
+          subRegion: subRegionName,
+          address: address,
           latitude: coordinates?.latitude,
           longitude: coordinates?.longitude,
-          arrivalDays: row['ימי הגעה'] || '',
-          contractor1: row['קבלן 1'] || '',
-          contractor2: row['קבלן 2'] || '',
-          slots: this.parseSlots(row.סלוטים),
+          arrivalDays: arrivalDays,
+          contractor1: contractor1,
+          contractor2: contractor2,
+          slots: slots,
         };
-      });
+      }).filter(settlement => settlement.name.trim() !== ''); // Filter out empty rows
     } catch (error) {
       console.error('Excel parsing error:', error);
       throw new Error('שגיאה בפירוק קובץ האקסל');

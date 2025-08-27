@@ -151,15 +151,20 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="text-sm text-gray-600 space-y-2">
-          <p><strong>פורמט הקובץ:</strong></p>
+          <p><strong>פורמט הקובץ (בדיוק לפי הסדר):</strong></p>
           <ul className="list-disc list-inside space-y-1 mr-4">
-            <li>עמודה: "שם יישוב" או "Settlement Name"</li>
-            <li>עמודה: "איזור" או "Region"</li>
-            <li>עמודה: "תת איזור" או "Sub Region"</li>
-            <li>עמודה אופציונלית: "כתובת" או "Address"</li>
+            <li>עמודה A: "יישוב" - שם היישוב</li>
+            <li>עמודה B: "אזור" - שם האזור</li>
+            <li>עמודה C: "תת-אזור" - שם תת האזור</li>
+            <li>עמודה D: "כתובת" - כתובת (אופציונלי)</li>
+            <li>עמודה E: "קואורדינטות" - קווי רוחב ואורך (אופציונלי)</li>
+            <li>עמודה F: "ימי הגעה" - ימי עבודה (אופציונלי)</li>
+            <li>עמודה G: "קבלן 1" - קבלן ראשי (אופציונלי)</li>
+            <li>עמודה H: "קבלן 2" - קבלן משני (אופציונלי)</li>
+            <li>עמודה I: "סלוטים" - מספר סלוטים זמינים (אופציונלי)</li>
           </ul>
           <p className="text-xs text-gray-500">
-            המערכת תוסיף קואורדינטות אוטומטית לכל יישוב באמצעות Google Maps API
+            המערכת תוסיף קואורדינטות אוטומטית באמצעות Google Maps API אם לא סופקו
           </p>
         </div>
 

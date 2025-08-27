@@ -17,7 +17,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
     fileFilter: (req, file, cb) => {
-      if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+      if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
           file.mimetype === 'application/vnd.ms-excel') {
         cb(null, true);
       } else {
@@ -44,7 +44,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { username, password } = result.data;
       const user = await storage.getUserByUsername(username);
-      
+
       if (!user || !user.isActive) {
         return res.status(401).json({ message: "שם משתמש או סיסמה שגויים" });
       }
@@ -93,39 +93,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/settlements/geocode', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const { settlementId, address } = req.body;
-      
+
       if (!process.env.GOOGLE_MAPS_API_KEY) {
         return res.status(500).json({ message: "Google Maps API key not configured" });
       }
 
       // Call Google Geocoding API
       const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&region=il&key=${process.env.GOOGLE_MAPS_API_KEY}`;
-      
+
       const response = await fetch(geocodeUrl);
       const data = await response.json();
-      
+
       if (data.status === 'OK' && data.results.length > 0) {
         const location = data.results[0].geometry.location;
-        
+
         // Update settlement with coordinates
         const settlement = await storage.updateSettlement(settlementId, {
           latitude: location.lat,
           longitude: location.lng,
           address: data.results[0].formatted_address
         });
-        
+
         // Log activity
         await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT_COORDINATES', 'settlement', settlementId);
-        
-        res.json({ 
-          success: true, 
+
+        res.json({
+          success: true,
           settlement,
-          coordinates: location 
+          coordinates: location
         });
       } else {
-        res.status(400).json({ 
+        res.status(400).json({
           message: `לא ניתן למצוא קואורדינטות עבור: ${address}`,
-          error: data.status 
+          error: data.status
         });
       }
     } catch (error) {
@@ -143,7 +143,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const settlements = await storage.getAllSettlements();
       const settlementsToGeocode = settlements.filter(s => !s.latitude || !s.longitude);
-      
+
       let successCount = 0;
       let errorCount = 0;
       const errors: string[] = [];
@@ -152,28 +152,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const searchQuery = `${settlement.nameHebrew || settlement.name}, Israel`;
           const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(searchQuery)}&region=il&key=${process.env.GOOGLE_MAPS_API_KEY}`;
-          
+
           const response = await fetch(geocodeUrl);
           const data = await response.json();
-          
+
           if (data.status === 'OK' && data.results.length > 0) {
             const location = data.results[0].geometry.location;
-            
+
             await storage.updateSettlement(settlement.id, {
               latitude: location.lat,
               longitude: location.lng,
               address: data.results[0].formatted_address
             });
-            
+
             successCount++;
           } else {
             errorCount++;
             errors.push(`${settlement.nameHebrew || settlement.name}: ${data.status}`);
           }
-          
+
           // Add delay to avoid rate limiting
           await new Promise(resolve => setTimeout(resolve, 100));
-          
+
         } catch (error) {
           errorCount++;
           errors.push(`${settlement.nameHebrew || settlement.name}: שגיאה`);
@@ -182,7 +182,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Log activity
       await storage.logActivity(req.user.id, 'BULK_GEOCODE_SETTLEMENTS', 'settlements', `${successCount} successes, ${errorCount} errors`);
-      
+
       res.json({
         success: true,
         totalProcessed: settlementsToGeocode.length,
@@ -190,7 +190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         errorCount,
         errors: errors.slice(0, 10) // Return first 10 errors
       });
-      
+
     } catch (error) {
       console.error("Bulk geocoding error:", error);
       res.status(500).json({ message: "שגיאה בעיבוד קואורדינטות בכמות" });
@@ -201,10 +201,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/settlements/reset', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.resetSettlements();
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'RESET_SETTLEMENTS_TABLE', 'settlements', 'all');
-      
+
       res.json({ message: "טבלת היישובים אופסה בהצלחה" });
     } catch (error) {
       console.error("Error resetting settlements:", error);
@@ -217,10 +217,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const settlement = await storage.updateSettlement(id, req.body);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT', 'settlement', id);
-      
+
       res.json(settlement);
     } catch (error) {
       console.error("Error updating settlement:", error);
@@ -244,7 +244,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/sub-regions', isAuthenticated, async (req, res) => {
     try {
       const { regionId } = req.query;
-      const subRegions = regionId 
+      const subRegions = regionId
         ? await storage.getSubRegionsByRegion(regionId as string)
         : await storage.getAllSubRegions();
       res.json(subRegions);
@@ -258,7 +258,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/settlements', isAuthenticated, async (req, res) => {
     try {
       const { regionId, subRegionId, search } = req.query;
-      
+
       let settlements;
       if (search) {
         settlements = await storage.searchSettlements(search as string);
@@ -269,7 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         settlements = await storage.getAllSettlements();
       }
-      
+
       res.json(settlements);
     } catch (error) {
       console.error("Error fetching settlements:", error);
@@ -294,10 +294,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertSettlementSchema.parse(req.body);
       const settlement = await storage.createSettlement(validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'CREATE_SETTLEMENT', 'settlement', settlement.id);
-      
+
       res.json(settlement);
     } catch (error) {
       console.error("Error creating settlement:", error);
@@ -309,10 +309,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertSettlementSchema.partial().parse(req.body);
       const settlement = await storage.updateSettlement(req.params.id, validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'UPDATE_SETTLEMENT', 'settlement', settlement.id);
-      
+
       res.json(settlement);
     } catch (error) {
       console.error("Error updating settlement:", error);
@@ -323,10 +323,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/settlements/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.deleteSettlement(req.params.id);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'DELETE_SETTLEMENT', 'settlement', req.params.id);
-      
+
       res.json({ message: "Settlement deleted successfully" });
     } catch (error) {
       console.error("Error deleting settlement:", error);
@@ -345,10 +345,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      
+
       // Convert to JSON
       const jsonData = XLSX.utils.sheet_to_json(worksheet);
-      
+
       if (!jsonData.length) {
         return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
       }
@@ -360,62 +360,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Process each row
       for (const row: any of jsonData) {
         try {
-          // Map Excel columns to our schema (adjust based on your Excel structure)
-          const settlementData = {
-            name: String(row['Settlement Name'] || row['שם יישוב'] || row.name || ''),
-            nameHebrew: String(row['Hebrew Name'] || row['שם עברי'] || row.nameHebrew || row['Settlement Name'] || row['שם יישוב'] || ''),
-            regionId: row['Region'] || row['איזור'] || row.region ? 
-              await storage.getOrCreateRegionId(String(row['Region'] || row['איזור'] || row.region)) : null,
-            subRegionId: row['Sub Region'] || row['תת איזור'] || row.subRegion ? 
-              await storage.getOrCreateSubRegionId(
-                String(row['Sub Region'] || row['תת איזור'] || row.subRegion), 
-                await storage.getOrCreateRegionId(String(row['Region'] || row['איזור'] || row.region || ''))
-              ) : null,
-            address: String(row['Address'] || row['כתובת'] || row.address || ''),
-            workingHours: String(row['Working Hours'] || row['שעות עבודה'] || '08:00-17:00'),
-            availableSlots: parseInt(row['Available Slots'] || row['משבצות זמינות'] || '8'),
-          };
+          // Get the row values, handling potential column name variations
+          const settlementName = String(row['יישוב'] || row['שם יישוב'] || row['Settlement Name'] || row.name || '').trim();
+          const regionName = String(row['אזור'] || row['איזור'] || row['Region'] || row.region || '').trim();
+          const subRegionName = String(row['תת-אזור'] || row['תת איזור'] || row['Sub Region'] || row.subRegion || '').trim();
+          const address = String(row['כתובת'] || row['Address'] || row.address || '').trim();
+          const arrivalDays = String(row['ימי הגעה'] || row['Arrival Days'] || row.arrivalDays || '').trim();
+          const workingHours = String(row['שעות עבודה'] || row['Working Hours'] || row.workingHours || '08:00-17:00').trim();
+          const slots = String(row['סלוטים'] || row['Available Slots'] || row.availableSlots || '8').trim();
 
-          // Validate required fields
-          if (!settlementData.name || !settlementData.nameHebrew) {
-            errors.push(`שורה ${processed + 1}: שם יישוב חסר`);
+          // Skip empty rows
+          if (!settlementName) {
             continue;
           }
+
+          // Map Excel columns to our schema
+          const settlementData = {
+            name: settlementName,
+            nameHebrew: settlementName,
+            regionId: regionName ? await storage.getOrCreateRegionId(regionName) : null,
+            subRegionId: regionName && subRegionName ?
+              await storage.getOrCreateSubRegionId(subRegionName, await storage.getOrCreateRegionId(regionName)) : null,
+            address: address,
+            workingHours: workingHours || '08:00-17:00',
+            arrivalDays: arrivalDays,
+            availableSlots: parseInt(slots) || 8
+          };
 
           // Create settlement
           const settlement = await storage.createSettlement(settlementData);
           processed++;
 
-          // Try to geocode
-          if (settlementData.address || settlementData.nameHebrew) {
+          // Try to geocode the settlement
+          if (settlementData.name && process.env.GOOGLE_MAPS_API_KEY) {
             try {
-              // Simplified geocoding using Google Maps API
-              const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-              if (!apiKey) {
-                geocodingResults.failed++;
-                continue;
-              }
-              const addressToGeocode = settlementData.address || `${settlementData.nameHebrew}, Israel`;
-              
-              const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(addressToGeocode)}&key=${apiKey}`;
-              const response = await fetch(geocodeUrl);
-              const data = await response.json();
+              // Use multiple search terms to improve geocoding accuracy
+              let searchAddresses = [];
 
-              if (data.status === 'OK' && data.results.length > 0) {
-                const location = data.results[0].geometry.location;
-                await storage.updateSettlement(settlement.id, {
-                  latitude: location.lat,
-                  longitude: location.lng,
-                  address: data.results[0].formatted_address
-                });
-                geocodingResults.success++;
-              } else {
-                geocodingResults.failed++;
+              if (settlementData.address) {
+                searchAddresses.push(settlementData.address + ', Israel');
               }
+
+              // Add settlement name with Israel
+              searchAddresses.push(settlementData.name + ', Israel');
+              searchAddresses.push(settlementData.nameHebrew + ', ישראל');
+
+              let geocoded = false;
+
+              for (const searchAddress of searchAddresses) {
+                if (geocoded) break;
+
+                try {
+                  const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(searchAddress)}&key=${process.env.GOOGLE_MAPS_API_KEY}&language=he&region=il`;
+
+                  const geocodeResponse = await fetch(geocodeUrl);
+                  const data = await geocodeResponse.json();
+
+                  if (data.status === 'OK' && data.results.length > 0) {
+                    const location = data.results[0].geometry.location;
+
+                    // Validate that coordinates are in Israel (rough bounds)
+                    if (location.lat > 29.0 && location.lat < 34.0 &&
+                        location.lng > 34.0 && location.lng < 36.5) {
+
+                      Object.assign(settlementData, {
+                        latitude: Math.round(location.lat * 1000000) / 1000000, // 6 decimal places
+                        longitude: Math.round(location.lng * 1000000) / 1000000, // 6 decimal places
+                        address: settlementData.address || data.results[0].formatted_address
+                      });
+                      geocodingResults.success++;
+                      geocoded = true;
+                    }
+                  }
+
+                  // Add a small delay to respect API rate limits
+                  await new Promise(resolve => setTimeout(resolve, 100));
+
+                } catch (error) {
+                  console.error(`Geocoding error for ${searchAddress}:`, error);
+                }
+              }
+
+              if (!geocoded) {
+                geocodingResults.failed++;
+                console.log(`Failed to geocode: ${settlementData.name}`);
+              }
+
             } catch (geocodeError) {
+              console.error(`Geocoding error for ${settlementData.name}:`, geocodeError);
               geocodingResults.failed++;
             }
           }
+
 
         } catch (error: any) {
           const errorMsg = `שורה ${processed + 1}: ${error.message}`;
@@ -450,7 +486,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/contractors', isAuthenticated, async (req, res) => {
     try {
       const { regionId } = req.query;
-      const contractors = regionId 
+      const contractors = regionId
         ? await storage.getContractorsByRegion(regionId as string)
         : await storage.getAllContractors();
       res.json(contractors);
@@ -464,10 +500,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertContractorSchema.parse(req.body);
       const contractor = await storage.createContractor(validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'CREATE_CONTRACTOR', 'contractor', contractor.id);
-      
+
       res.json(contractor);
     } catch (error) {
       console.error("Error creating contractor:", error);
@@ -479,10 +515,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertContractorSchema.partial().parse(req.body);
       const contractor = await storage.updateContractor(req.params.id, validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'UPDATE_CONTRACTOR', 'contractor', contractor.id);
-      
+
       res.json(contractor);
     } catch (error) {
       console.error("Error updating contractor:", error);
@@ -493,10 +529,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/contractors/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.deleteContractor(req.params.id);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'DELETE_CONTRACTOR', 'contractor', req.params.id);
-      
+
       res.json({ message: "Contractor deleted successfully" });
     } catch (error) {
       console.error("Error deleting contractor:", error);
@@ -519,10 +555,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertFaultTypeSchema.parse(req.body);
       const faultType = await storage.createFaultType(validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'CREATE_FAULT_TYPE', 'faultType', faultType.id);
-      
+
       res.json(faultType);
     } catch (error) {
       console.error("Error creating fault type:", error);
@@ -534,10 +570,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertFaultTypeSchema.partial().parse(req.body);
       const faultType = await storage.updateFaultType(req.params.id, validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'UPDATE_FAULT_TYPE', 'faultType', faultType.id);
-      
+
       res.json(faultType);
     } catch (error) {
       console.error("Error updating fault type:", error);
@@ -548,10 +584,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/fault-types/:id', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       await storage.deleteFaultType(req.params.id);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'DELETE_FAULT_TYPE', 'faultType', req.params.id);
-      
+
       res.json({ message: "Fault type deleted successfully" });
     } catch (error) {
       console.error("Error deleting fault type:", error);
@@ -563,7 +599,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/appointments', isAuthenticated, async (req, res) => {
     try {
       const { startDate, endDate, contractorId } = req.query;
-      
+
       let appointments;
       if (startDate && endDate) {
         appointments = await storage.getAppointmentsByDateRange(startDate as string, endDate as string);
@@ -572,7 +608,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         appointments = await storage.getAllAppointments();
       }
-      
+
       res.json(appointments);
     } catch (error) {
       console.error("Error fetching appointments:", error);
@@ -586,12 +622,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         createdById: req.user.claims.sub
       });
-      
+
       const appointment = await storage.createAppointment(validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'CREATE_APPOINTMENT', 'appointment', appointment.id);
-      
+
       res.json(appointment);
     } catch (error) {
       console.error("Error creating appointment:", error);
@@ -603,10 +639,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertAppointmentSchema.partial().parse(req.body);
       const appointment = await storage.updateAppointment(req.params.id, validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'UPDATE_APPOINTMENT', 'appointment', appointment.id);
-      
+
       res.json(appointment);
     } catch (error) {
       console.error("Error updating appointment:", error);
@@ -617,10 +653,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/appointments/:id', isAuthenticated, async (req: any, res) => {
     try {
       await storage.deleteAppointment(req.params.id);
-      
+
       // Log activity
       await storage.logActivity(req.user.claims.sub, 'DELETE_APPOINTMENT', 'appointment', req.params.id);
-      
+
       res.json({ message: "Appointment deleted successfully" });
     } catch (error) {
       console.error("Error deleting appointment:", error);
@@ -632,16 +668,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/coordination/recommend', isAuthenticated, async (req, res) => {
     try {
       const { settlementId, faultTypeId, preferredDate } = req.body;
-      
+
       // Get available contractors for the preferred date/time
       const availableContractors = await storage.getAvailableContractors(preferredDate, '08:00', '10:00');
-      
+
       // Get settlement contractors
       const settlementContractors = await storage.getSettlementContractors(settlementId);
-      
+
       // Get fault type to check specialties
       const faultType = await storage.getFaultTypeById(faultTypeId);
-      
+
       // Simple recommendation algorithm
       const recommendations = availableContractors
         .filter(contractor => {
@@ -652,7 +688,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Sort by priority and rating
           if (a.priority !== b.priority) {
             const priorityOrder = { high: 3, normal: 2, low: 1 };
-            return (priorityOrder[b.priority as keyof typeof priorityOrder] || 0) - 
+            return (priorityOrder[b.priority as keyof typeof priorityOrder] || 0) -
                    (priorityOrder[a.priority as keyof typeof priorityOrder] || 0);
           }
           return (b.rating || 0) - (a.rating || 0);
@@ -673,7 +709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/distance/calculate', isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { origin, destination } = req.body;
-      
+
       // This would integrate with Google Maps Directions API
       // For now, return a mock response
       res.json({
@@ -716,12 +752,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         updatedBy: req.user.id,
       });
-      
+
       const settings = await storage.updateSystemSettings(validatedData);
-      
+
       // Log activity
       await storage.logActivity(req.user.id, 'UPDATE_SYSTEM_SETTINGS', 'settings', settings.id);
-      
+
       res.json(settings);
     } catch (error) {
       console.error("Error updating system settings:", error);
