@@ -458,13 +458,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
             continue;
           }
 
+          // Handle sub-region names - if it's just a number, create a meaningful name
+          let processedSubRegionName = subRegionName;
+          if (subRegionName && /^\d+$/.test(subRegionName.trim())) {
+            // If sub-region is just a number, create a meaningful name
+            processedSubRegionName = `${regionName} - תת-אזור ${subRegionName}`;
+          }
+
           // Map Excel columns to our schema
           const settlementData = {
             name: settlementName,
             nameHebrew: settlementName,
             regionId: regionName ? await storage.getOrCreateRegionId(regionName) : null,
-            subRegionId: regionName && subRegionName ?
-              await storage.getOrCreateSubRegionId(subRegionName, await storage.getOrCreateRegionId(regionName)) : null,
+            subRegionId: regionName && processedSubRegionName ?
+              await storage.getOrCreateSubRegionId(processedSubRegionName, await storage.getOrCreateRegionId(regionName)) : null,
             address: address,
             workingHours: workingHours || '08:00-18:00',
             arrivalDays: arrivalDays || 'ראשון, שני, שלישי, רביעי, חמישי',
