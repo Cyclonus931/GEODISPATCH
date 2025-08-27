@@ -237,7 +237,7 @@ export default function MapView() {
                     <TableRow>
                       <TableHead className="text-right">יישוב</TableHead>
                       <TableHead className="text-right">אזור</TableHead>
-                      <TableHead className="text-right">תת-אזור</TableHead>
+                      <TableHead className="text-right">אזור משני</TableHead>
                       <TableHead className="text-right">ימי הגעה</TableHead>
                       <TableHead className="text-right">סלוטים</TableHead>
                       <TableHead className="text-right">פעולות</TableHead>
@@ -263,7 +263,7 @@ export default function MapView() {
                                   className="w-3 h-3 rounded-full"
                                   style={{ backgroundColor: subRegion.color }}
                                 ></div>
-                                {subRegion.nameHebrew}
+                                {subRegion.nameHebrew.replace('תת-אזור', '').replace('-', '').trim()}
                               </div>
                             )}
                           </TableCell>

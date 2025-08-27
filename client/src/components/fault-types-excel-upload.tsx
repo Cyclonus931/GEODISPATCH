@@ -16,9 +16,14 @@ export default function FaultTypesExcelUpload({ onUploadComplete }: FaultTypesEx
 
   const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
-      const response = await apiRequest('POST', '/api/fault-types/upload-excel', formData);
+      const response = await fetch('/api/fault-types/upload-excel', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
       if (!response.ok) {
-        throw new Error(await response.text());
+        const errorText = await response.text();
+        throw new Error(errorText);
       }
       return response.json();
     },

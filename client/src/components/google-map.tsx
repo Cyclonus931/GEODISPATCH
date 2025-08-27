@@ -247,9 +247,12 @@ export default function GoogleMap({
                     style={{ backgroundColor: subRegion.color }}
                   />
                   <span className="text-gray-700" title={subRegion.nameHebrew}>
-                    {subRegion.nameHebrew.length > 20 
-                      ? `${subRegion.nameHebrew.substring(0, 17)}...` 
-                      : subRegion.nameHebrew}
+                    {(() => {
+                      const cleanName = subRegion.nameHebrew.replace('תת-אזור', '').replace('-', '').trim();
+                      return cleanName.length > 20 
+                        ? `${cleanName.substring(0, 17)}...` 
+                        : cleanName;
+                    })()}
                   </span>
                 </div>
               ))

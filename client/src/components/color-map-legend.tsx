@@ -113,9 +113,12 @@ export default function ColorMapLegend({
                   />
                   <div>
                     <div className="text-sm font-medium" title={subRegion.nameHebrew}>
-                      {subRegion.nameHebrew.length > 25 
-                        ? `${subRegion.nameHebrew.substring(0, 22)}...` 
-                        : subRegion.nameHebrew}
+                      {(() => {
+                        const cleanName = subRegion.nameHebrew.replace('תת-אזור', '').replace('-', '').trim();
+                        return cleanName.length > 25 
+                          ? `${cleanName.substring(0, 22)}...` 
+                          : cleanName;
+                      })()}
                     </div>
                   </div>
                 </div>
