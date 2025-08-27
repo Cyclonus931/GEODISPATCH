@@ -114,11 +114,11 @@ export default function SettlementEditModal({
         latitude: null,
         longitude: null,
         arrivalDays: '',
-        workingHours: '08:00-17:00',
+        workingHours: '08:00-18:00',
         availableSlots: 8,
         customWorkingHours: "",
       });
-      setSelectedWorkDays([]);
+      setSelectedWorkDays(['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי']);
     }
   }, [settlement]);
 
