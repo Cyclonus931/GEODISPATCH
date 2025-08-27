@@ -20,7 +20,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Contractor, FaultType, Region } from "@shared/schema";
 import SettlementsManagement from "@/components/settlements-management";
-import { ExcelIcon } from "lucide-react"; // Assuming you have lucide-react installed for icons
+import { FileSpreadsheet } from "lucide-react"; // Using FileSpreadsheet icon for Excel files
 
 // Placeholder for the new component that will handle Excel uploads for fault types
 // In a real scenario, this component would be in its own file (e.g., components/FaultTypesExcelUpload.tsx)
@@ -40,7 +40,7 @@ const FaultTypesExcelUpload = ({ onUploadComplete }: { onUploadComplete: () => v
     onSuccess: () => {
       toast({
         title: "העלאת קבצים הצליחה",
-        description: "סוגי הפק"עות עודכנו בהצלחה מקובץ האקסל.",
+        description: "סוגי הפקעות עודכנו בהצלחה מקובץ האקסל.",
       });
       setFile(null); // Clear the selected file
       onUploadComplete(); // Invalidate queries or refresh data
@@ -89,7 +89,7 @@ const FaultTypesExcelUpload = ({ onUploadComplete }: { onUploadComplete: () => v
       >
         {uploadMutation.isPending ? 'מעלה...' : (
           <>
-            <ExcelIcon className="h-4 w-4 mr-2" />
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
             העלאת אקסל
           </>
         )}
