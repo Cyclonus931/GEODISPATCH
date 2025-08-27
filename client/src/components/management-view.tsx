@@ -131,6 +131,7 @@ export default function ManagementView() {
 
   const [showContractorDialog, setShowContractorDialog] = useState(false);
   const [showFaultTypeDialog, setShowFaultTypeDialog] = useState(false);
+  const [editingFaultType, setEditingFaultType] = useState<any>(null);
 
   // Only allow admin access
   if (user?.role !== 'admin') {
@@ -220,12 +221,18 @@ export default function ManagementView() {
 
   const createFaultTypeMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await apiRequest('POST', '/api/fault-types', data);
-      return response.json();
+      if (editingFaultType) {
+        const response = await apiRequest('PUT', `/api/fault-types/${editingFaultType.id}`, data);
+        return response.json();
+      } else {
+        const response = await apiRequest('POST', '/api/fault-types', data);
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] });
       setShowFaultTypeDialog(false);
+      setEditingFaultType(null);
       setFaultTypeForm({
         name: '',
         nameHebrew: '',
@@ -233,13 +240,13 @@ export default function ManagementView() {
         slaDays: 1,
       });
       toast({
-        title: "סוג פק\"ע נוסף בהצלחה",
-        description: "סוג הפק\"ע החדש נוסף למערכת",
+        title: editingFaultType ? "סוג פק\"ע עודכן בהצלחה" : "סוג פק\"ע נוסף בהצלחה",
+        description: editingFaultType ? "סוג הפק\"ע עודכן במערכת" : "סוג הפק\"ע החדש נוסף למערכת",
       });
     },
     onError: (error) => {
       toast({
-        title: "שגיאה בהוספת סוג פק\"ע",
+        title: editingFaultType ? "שגיאה בעדכון סוג פק\"ע" : "שגיאה בהוספת סוג פק\"ע",
         description: error.message,
         variant: "destructive",
       });
@@ -266,6 +273,28 @@ export default function ManagementView() {
       });
     },
   });
+
+  const handleEditFaultType = (faultType: any) => {
+    setEditingFaultType(faultType);
+    setFaultTypeForm({
+      name: faultType.name || '',
+      nameHebrew: faultType.nameHebrew || '',
+      durationMinutes: faultType.durationMinutes || 60,
+      slaDays: faultType.slaDays || 1,
+    });
+    setShowFaultTypeDialog(true);
+  };
+
+  const handleCloseFaultTypeDialog = () => {
+    setShowFaultTypeDialog(false);
+    setEditingFaultType(null);
+    setFaultTypeForm({
+      name: '',
+      nameHebrew: '',
+      durationMinutes: 60,
+      slaDays: 1,
+    });
+  };
 
   const systemSettingsMutation = useMutation({
     mutationFn: async (settings: any) => {
@@ -497,7 +526,7 @@ export default function ManagementView() {
               <i className="fas fa-tools text-green-600 mr-2"></i>
               ניהול סוגי פק"עות
             </CardTitle>
-            <Dialog open={showFaultTypeDialog} onOpenChange={setShowFaultTypeDialog}>
+            <Dialog open={showFaultTypeDialog} onOpenChange={handleCloseFaultTypeDialog}>
               <DialogTrigger asChild>
                 <Button className="bg-green-600 hover:bg-green-700" data-testid="button-add-fault-type">
                   <i className="fas fa-plus mr-2"></i>
@@ -506,7 +535,7 @@ export default function ManagementView() {
               </DialogTrigger>
               <DialogContent dir="rtl">
                 <DialogHeader>
-                  <DialogTitle>הוספת סוג פק"ע חדש</DialogTitle>
+                  <DialogTitle>{editingFaultType ? 'עריכת סוג פק"ע' : 'הוספת סוג פק"ע חדש'}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div>
@@ -555,7 +584,7 @@ export default function ManagementView() {
                     className="w-full"
                     data-testid="button-submit-fault-type"
                   >
-                    {createFaultTypeMutation.isPending ? 'שומר...' : 'שמור סוג פק"ע'}
+                    {createFaultTypeMutation.isPending ? 'שומר...' : (editingFaultType ? 'עדכן סוג פק"ע' : 'שמור סוג פק"ע')}
                   </Button>
                 </div>
               </DialogContent>
@@ -597,6 +626,7 @@ export default function ManagementView() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        onClick={() => handleEditFaultType(faultType)}
                         data-testid={`button-edit-fault-type-${faultType.id}`}
                       >
                         <i className="fas fa-edit text-orange-600"></i>

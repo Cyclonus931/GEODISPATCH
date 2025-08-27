@@ -642,13 +642,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/fault-types', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post('/api/fault-types', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertFaultTypeSchema.parse(req.body);
       const faultType = await storage.createFaultType(validatedData);
 
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'CREATE_FAULT_TYPE', 'faultType', faultType.id);
+      await storage.logActivity(req.user.id, 'CREATE_FAULT_TYPE', 'faultType', faultType.id);
 
       res.json(faultType);
     } catch (error) {
@@ -657,13 +657,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/fault-types/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.put('/api/fault-types/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertFaultTypeSchema.partial().parse(req.body);
       const faultType = await storage.updateFaultType(req.params.id, validatedData);
 
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'UPDATE_FAULT_TYPE', 'faultType', faultType.id);
+      await storage.logActivity(req.user.id, 'UPDATE_FAULT_TYPE', 'faultType', faultType.id);
 
       res.json(faultType);
     } catch (error) {
@@ -672,12 +672,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/fault-types/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+  app.delete('/api/fault-types/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       await storage.deleteFaultType(req.params.id);
 
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'DELETE_FAULT_TYPE', 'faultType', req.params.id);
+      await storage.logActivity(req.user.id, 'DELETE_FAULT_TYPE', 'faultType', req.params.id);
 
       res.json({ message: "Fault type deleted successfully" });
     } catch (error) {
