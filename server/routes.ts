@@ -357,12 +357,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let errors: string[] = [];
 
       // Process each row
-      for (const row: any of jsonData) {
+      for (const row of jsonData) {
         try {
           // Get the row values
-          const faultTypeName = String(row['סוג פק"ע'] || row['Fault Type'] || row.faultType || '').trim();
-          const durationStr = String(row['משך טיפול בדקות'] || row['Duration Minutes'] || row.duration || '').trim();
-          const slaStr = String(row['מקסימלי בימי עסקים'] || row['SLA Days'] || row.sla || '').trim();
+          const faultTypeName = String((row as any)['סוג פק"ע'] || (row as any)['Fault Type'] || (row as any).faultType || '').trim();
+          const durationStr = String((row as any)['משך טיפול בדקות'] || (row as any)['Duration Minutes'] || (row as any).duration || '').trim();
+          const slaStr = String((row as any)['מקסימלי בימי עסקים'] || (row as any)['SLA Days'] || (row as any).sla || '').trim();
 
           // Skip empty rows
           if (!faultTypeName) {
@@ -442,16 +442,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let geocodingResults = { success: 0, failed: 0 };
 
       // Process each row
-      for (const row: any of jsonData) {
+      for (const row of jsonData) {
         try {
           // Get the row values, handling potential column name variations
-          const settlementName = String(row['יישוב'] || row['שם יישוב'] || row['Settlement Name'] || row.name || '').trim();
-          const regionName = String(row['אזור'] || row['איזור'] || row['Region'] || row.region || '').trim();
-          const subRegionName = String(row['תת-אזור'] || row['תת איזור'] || row['Sub Region'] || row.subRegion || '').trim();
-          const address = String(row['כתובת'] || row['Address'] || row.address || '').trim();
-          const arrivalDays = String(row['ימי הגעה'] || row['Arrival Days'] || row.arrivalDays || '').trim();
-          const workingHours = String(row['שעות עבודה'] || row['Working Hours'] || row.workingHours || '08:00-17:00').trim();
-          const slots = String(row['סלוטים'] || row['Available Slots'] || row.availableSlots || '8').trim();
+          const settlementName = String((row as any)['יישוב'] || (row as any)['שם יישוב'] || (row as any)['Settlement Name'] || (row as any).name || '').trim();
+          const regionName = String((row as any)['אזור'] || (row as any)['איזור'] || (row as any)['Region'] || (row as any).region || '').trim();
+          const subRegionName = String((row as any)['תת-אזור'] || (row as any)['תת איזור'] || (row as any)['Sub Region'] || (row as any).subRegion || '').trim();
+          const address = String((row as any)['כתובת'] || (row as any)['Address'] || (row as any).address || '').trim();
+          const arrivalDays = String((row as any)['ימי הגעה'] || (row as any)['Arrival Days'] || (row as any).arrivalDays || 'ראשון, שני, שלישי, רביעי, חמישי').trim();
+          const workingHours = String((row as any)['שעות עבודה'] || (row as any)['Working Hours'] || (row as any).workingHours || '08:00-18:00').trim();
+          const slots = String((row as any)['סלוטים'] || (row as any)['Available Slots'] || (row as any).availableSlots || '8').trim();
 
           // Skip empty rows
           if (!settlementName) {
@@ -466,8 +466,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             subRegionId: regionName && subRegionName ?
               await storage.getOrCreateSubRegionId(subRegionName, await storage.getOrCreateRegionId(regionName)) : null,
             address: address,
-            workingHours: workingHours || '08:00-17:00',
-            arrivalDays: arrivalDays,
+            workingHours: workingHours || '08:00-18:00',
+            arrivalDays: arrivalDays || 'ראשון, שני, שלישי, רביעי, חמישי',
             availableSlots: parseInt(slots) || 8
           };
 

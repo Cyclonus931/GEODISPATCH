@@ -77,7 +77,7 @@ export default function SettlementEditModal({
     latitude: settlement?.latitude ?? null,
     longitude: settlement?.longitude ?? null,
     arrivalDays: settlement?.arrivalDays || "",
-    workingHours: settlement?.workingHours || "08:00-17:00",
+    workingHours: settlement?.workingHours || "08:00-18:00",
     availableSlots: settlement?.availableSlots || 8,
     customWorkingHours: "",
   });
@@ -104,7 +104,7 @@ export default function SettlementEditModal({
         const days = settlement.arrivalDays.split(',').map(d => d.trim());
         setSelectedWorkDays(days);
       } else {
-        setSelectedWorkDays([]);
+        setSelectedWorkDays(['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי']);
       }
     } else {
       setFormData({

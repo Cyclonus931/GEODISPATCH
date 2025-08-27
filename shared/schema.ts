@@ -75,8 +75,8 @@ export const settlements = pgTable("settlements", {
   address: text("address"),
   latitude: real("latitude"),
   longitude: real("longitude"),
-  arrivalDays: varchar("arrival_days", { length: 50 }), // "1,2,3,4,5" for Mon-Fri
-  workingHours: varchar("working_hours", { length: 50 }), // "08:00-17:00"
+  arrivalDays: varchar("arrival_days", { length: 50 }).default("ראשון, שני, שלישי, רביעי, חמישי"), // Default work days
+  workingHours: varchar("working_hours", { length: 50 }).default("08:00-18:00"), // "08:00-18:00"
   availableSlots: integer("available_slots").default(8),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -100,7 +100,7 @@ export const contractors = pgTable("contractors", {
   phone: varchar("phone", { length: 20 }),
   regionId: varchar("region_id").references(() => regions.id),
   priority: varchar("priority", { length: 20 }).notNull().default("normal"), // low, normal, high
-  workingHours: varchar("working_hours", { length: 50 }).default("08:00-17:00"),
+  workingHours: varchar("working_hours", { length: 50 }).default("08:00-18:00"),
   maxTravelMinutes: integer("max_travel_minutes").default(40),
   isActive: boolean("is_active").default(true),
   rating: real("rating").default(5.0),
