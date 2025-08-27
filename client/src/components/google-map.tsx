@@ -4,8 +4,18 @@ import { Settlement, SubRegion } from '@shared/schema';
 
 declare global {
   interface Window {
-    google: typeof google;
+    google: any;
   }
+}
+
+// Type definitions for Google Maps
+interface GoogleMapsAPI {
+  maps: {
+    Map: any;
+    Marker: any;
+    SymbolPath: any;
+    MapTypeId: any;
+  };
 }
 
 interface GoogleMapProps {
@@ -13,26 +23,37 @@ interface GoogleMapProps {
   subRegions: SubRegion[];
   onSettlementClick?: (settlement: Settlement) => void;
   className?: string;
+  colorMode?: 'subregion' | 'region';
+  showLegend?: boolean;
 }
 
 export default function GoogleMap({ 
   settlements, 
   subRegions, 
   onSettlementClick,
-  className = "w-full h-96"
+  className = "w-full h-96",
+  colorMode = 'subregion',
+  showLegend = true
 }: GoogleMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [map, setMap] = useState<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState<string>('');
-  const markersRef = useRef<google.maps.Marker[]>([]);
+  const markersRef = useRef<any[]>([]);
 
   // Create color mapping for sub-regions
   const subRegionColorMap = subRegions.reduce((acc: Record<string, string>, subRegion) => {
     acc[subRegion.id] = subRegion.color;
     return acc;
   }, {});
+
+  // Create region color mapping
+  const regionColorMap = {
+    'region-south': '#FF6B6B',
+    'region-north': '#4ECDC4', 
+    'region-center': '#45B7D1'
+  };
 
   // Fetch API key from server
   useEffect(() => {
@@ -57,10 +78,10 @@ export default function GoogleMap({
         await loader.load();
         
         if (mapRef.current) {
-          const mapInstance = new google.maps.Map(mapRef.current, {
+          const mapInstance = new (window as any).google.maps.Map(mapRef.current, {
             center: { lat: 31.5, lng: 34.75 }, // Center of Israel
             zoom: 7,
-            mapTypeId: google.maps.MapTypeId.ROADMAP,
+            mapTypeId: (window as any).google.maps.MapTypeId.ROADMAP,
             mapTypeControl: true,
             streetViewControl: false,
             fullscreenControl: true,
@@ -95,15 +116,21 @@ export default function GoogleMap({
       const lat = settlement.latitude || defaultCoords.lat;
       const lng = settlement.longitude || defaultCoords.lng;
       
-      if (lat && lng && settlement.subRegionId) {
-        const color = subRegionColorMap[settlement.subRegionId] || '#3B82F6';
+      if (lat && lng) {
+        // Determine color based on color mode
+        let color = '#3B82F6'; // Default blue
+        if (colorMode === 'subregion' && settlement.subRegionId) {
+          color = subRegionColorMap[settlement.subRegionId] || '#3B82F6';
+        } else if (colorMode === 'region' && settlement.regionId) {
+          color = regionColorMap[settlement.regionId as keyof typeof regionColorMap] || '#3B82F6';
+        }
         
-        const marker = new google.maps.Marker({
+        const marker = new (window as any).google.maps.Marker({
           position: { lat: Number(lat), lng: Number(lng) },
           map: map,
           title: settlement.nameHebrew || settlement.name,
           icon: {
-            path: google.maps.SymbolPath.CIRCLE,
+            path: (window as any).google.maps.SymbolPath.CIRCLE,
             scale: 8,
             fillColor: color,
             fillOpacity: 0.8,
@@ -122,7 +149,7 @@ export default function GoogleMap({
         markersRef.current.push(marker);
       }
     });
-  }, [map, settlements, subRegionColorMap, onSettlementClick, isLoaded]);
+  }, [map, settlements, subRegionColorMap, regionColorMap, colorMode, onSettlementClick, isLoaded]);
 
   // Helper function to get default coordinates for Israeli settlements
   function getDefaultCoordinates(name: string): { lat: number; lng: number } {
@@ -177,13 +204,56 @@ export default function GoogleMap({
   }
 
   return (
-    <div className={className}>
-      <div ref={mapRef} className="w-full h-full rounded-lg" />
-      {!isLoaded && (
-        <div className="absolute inset-0 bg-blue-50 rounded-lg flex items-center justify-center">
-          <div className="text-center text-blue-600">
-            <i className="fas fa-spinner fa-spin text-2xl mb-2"></i>
-            <p>טוען מפה...</p>
+    <div className="relative">
+      <div className={className}>
+        <div ref={mapRef} className="w-full h-full rounded-lg" />
+        {!isLoaded && (
+          <div className="absolute inset-0 bg-blue-50 rounded-lg flex items-center justify-center">
+            <div className="text-center text-blue-600">
+              <i className="fas fa-spinner fa-spin text-2xl mb-2"></i>
+              <p>טוען מפה...</p>
+            </div>
+          </div>
+        )}
+      </div>
+      
+      {/* Color Legend */}
+      {showLegend && isLoaded && (
+        <div className="absolute top-4 right-4 bg-white rounded-lg shadow-lg p-4 max-w-xs">
+          <h3 className="font-semibold text-sm mb-3 text-gray-800">
+            {colorMode === 'region' ? 'אזורים' : 'תת-אזורים'}
+          </h3>
+          <div className="space-y-2 max-h-60 overflow-y-auto">
+            {colorMode === 'region' ? (
+              Object.entries(regionColorMap).map(([regionId, color]) => {
+                const region = settlements.find(s => s.regionId === regionId);
+                const regionName = region ? (regionId === 'region-south' ? 'דרום' : 
+                                           regionId === 'region-north' ? 'צפון' : 'מרכז') : regionId;
+                return (
+                  <div key={regionId} className="flex items-center text-xs">
+                    <div 
+                      className="w-3 h-3 rounded-full mr-2 border border-white shadow-sm"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="text-gray-700">{regionName}</span>
+                  </div>
+                );
+              })
+            ) : (
+              subRegions.map((subRegion) => (
+                <div key={subRegion.id} className="flex items-center text-xs">
+                  <div 
+                    className="w-3 h-3 rounded-full mr-2 border border-white shadow-sm"
+                    style={{ backgroundColor: subRegion.color }}
+                  />
+                  <span className="text-gray-700" title={subRegion.nameHebrew}>
+                    {subRegion.nameHebrew.length > 20 
+                      ? `${subRegion.nameHebrew.substring(0, 17)}...` 
+                      : subRegion.nameHebrew}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

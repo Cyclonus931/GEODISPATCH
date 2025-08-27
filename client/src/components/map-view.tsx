@@ -19,6 +19,8 @@ export default function MapView() {
   const [selectedSubRegion, setSelectedSubRegion] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedSettlement, setSelectedSettlement] = useState<Settlement | null>(null);
+  const [colorMode, setColorMode] = useState<'region' | 'subregion'>('subregion');
+  const [showLegend, setShowLegend] = useState<boolean>(true);
 
   const { data: regions } = useQuery<Region[]>({
     queryKey: ['/api/regions'],
@@ -28,7 +30,7 @@ export default function MapView() {
     queryKey: ['/api/sub-regions', selectedRegion],
     queryFn: ({ queryKey }) => {
       const [base, regionId] = queryKey;
-      const url = regionId ? `${base}?regionId=${regionId}` : base;
+      const url = regionId && regionId !== 'all' ? `${base}?regionId=${regionId}` : base as string;
       return fetch(url, { credentials: "include" }).then(res => res.json());
     },
   });
@@ -152,35 +154,42 @@ export default function MapView() {
               </CardTitle>
               
               <div className="flex items-center gap-2">
+                {/* Color Mode Toggle */}
+                <div className="flex items-center bg-gray-100 rounded-lg p-1">
+                  <Button 
+                    variant={colorMode === 'region' ? 'default' : 'ghost'} 
+                    size="sm"
+                    onClick={() => setColorMode('region')}
+                    className="text-xs"
+                  >
+                    אזורים
+                  </Button>
+                  <Button 
+                    variant={colorMode === 'subregion' ? 'default' : 'ghost'} 
+                    size="sm"
+                    onClick={() => setColorMode('subregion')}
+                    className="text-xs"
+                  >
+                    תת-אזורים
+                  </Button>
+                </div>
+                
+                {/* Legend Toggle */}
+                <Button 
+                  variant={showLegend ? 'default' : 'ghost'} 
+                  size="sm" 
+                  onClick={() => setShowLegend(!showLegend)}
+                  title="הצג/הסתר מקרא"
+                >
+                  <i className="fas fa-list"></i>
+                </Button>
+                
                 <Button variant="ghost" size="sm" title="מרכז המפה">
                   <i className="fas fa-crosshairs"></i>
                 </Button>
-                <Button variant="ghost" size="sm" title="זום אין">
-                  <i className="fas fa-search-plus"></i>
-                </Button>
-                <Button variant="ghost" size="sm" title="זום אאוט">
-                  <i className="fas fa-search-minus"></i>
-                </Button>
               </div>
             </div>
-            
-            {/* Sub-region Legend */}
-            {subRegions && subRegions.length > 0 && (
-              <div className="mt-3">
-                <p className="text-sm font-medium text-gray-700 mb-2">צבעי תתי אזורים:</p>
-                <div className="flex flex-wrap gap-2">
-                  {subRegions.map((subRegion: SubRegion) => (
-                    <Badge key={subRegion.id} variant="outline" className="flex items-center gap-1">
-                      <div 
-                        className="w-3 h-3 rounded-full" 
-                        style={{ backgroundColor: subRegion.color }}
-                      ></div>
-                      {subRegion.nameHebrew}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
+
           </CardHeader>
           
           <CardContent className="p-0">
@@ -189,6 +198,8 @@ export default function MapView() {
               subRegions={subRegions || []}
               onSettlementClick={setSelectedSettlement}
               className="w-full h-96"
+              colorMode={colorMode}
+              showLegend={showLegend}
             />
           </CardContent>
         </Card>
