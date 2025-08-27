@@ -34,7 +34,7 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
       formData.append('excel', file);
 
       setUploadProgress(20);
-      
+
       const response = await fetch('/api/upload/settlements', {
         method: 'POST',
         body: formData,
@@ -51,16 +51,25 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
       return response.json();
     },
     onSuccess: (result) => {
-      toast({
-        title: "הצלחה!",
-        description: result.message,
-      });
-      
       if (result.errors && result.errors.length > 0) {
         toast({
-          title: "התרו שגיאות",
-          description: `${result.errors.length} שורות נכשלו. ראה לוג למידע נוסף.`,
+          title: "שגיאות בעיבוד",
+          description: (
+            <div className="space-y-1">
+              <p>{result.message}</p>
+              <div className="text-sm max-h-32 overflow-y-auto">
+                {result.errors.map((error: string, index: number) => (
+                  <div key={index} className="text-red-200">• {error}</div>
+                ))}
+              </div>
+            </div>
+          ),
           variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "הועלה בהצלחה!",
+          description: result.message,
         });
       }
 
@@ -69,12 +78,12 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-      
+
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/settlements"] });
       queryClient.invalidateQueries({ queryKey: ["/api/regions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sub-regions"] });
-      
+
       onUploadComplete?.();
     },
     onError: (error: Error) => {
@@ -95,7 +104,7 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-excel'
       ];
-      
+
       if (!validTypes.includes(file.type)) {
         toast({
           title: "סוג קובץ לא תקין",
@@ -187,7 +196,7 @@ function ExcelUpload({ onUploadComplete }: ExcelUploadProps) {
                 </div>
                 <Badge variant="secondary">Excel</Badge>
               </div>
-              
+
               <div className="flex gap-2">
                 <Button
                   onClick={handleUpload}

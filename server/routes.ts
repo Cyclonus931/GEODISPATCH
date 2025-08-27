@@ -418,18 +418,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
         } catch (error: any) {
-          errors.push(`שורה ${processed + 1}: ${error.message}`);
+          const errorMsg = `שורה ${processed + 1}: ${error.message}`;
+          errors.push(errorMsg);
+          console.error("Excel row processing error:", errorMsg, error);
         }
       }
 
       // Log activity
       await storage.logActivity(req.user.id, 'UPLOAD_SETTLEMENTS_EXCEL', 'settlements', 'bulk');
 
+      // Log detailed results
+      console.log(`Excel upload results: processed ${processed}, errors: ${errors.length}`);
+      if (errors.length > 0) {
+        console.log("Excel upload errors:", errors);
+      }
+
       res.json({
         message: `עובדו ${processed} יישובים בהצלחה`,
         processed,
         geocoding: geocodingResults,
-        errors: errors.slice(0, 10) // Return first 10 errors
+        errors: errors // Return all errors instead of just first 10
       });
 
     } catch (error) {
