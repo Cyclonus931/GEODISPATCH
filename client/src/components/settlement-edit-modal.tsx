@@ -13,7 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Settlement, Region, SubRegion } from "@shared/schema";
-import apiRequest from "@/lib/axios";
+import { apiRequest } from "@/lib/queryClient";
 
 interface SettlementEditModalProps {
   settlement: Settlement | null;
@@ -44,7 +44,7 @@ const WORK_HOURS_OPTIONS = [
   "מותאם אישית"
 ];
 
-interface FormData {
+interface SettlementFormData {
   name: string;
   nameHebrew: string;
   regionId: string;
@@ -54,7 +54,8 @@ interface FormData {
   longitude: number | null;
   arrivalDays: string;
   workingHours: string;
-  availableSlots: number;
+  availableSlots?: number;
+  customWorkingHours?: string;
 }
 
 export default function SettlementEditModal({
@@ -67,7 +68,7 @@ export default function SettlementEditModal({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<SettlementFormData>({
     name: settlement?.name || "",
     nameHebrew: settlement?.nameHebrew || "",
     regionId: settlement?.regionId || "",
@@ -203,14 +204,13 @@ export default function SettlementEditModal({
       };
 
       // Remove fields we don't want to send
-      delete updateData.availableSlots;
-      delete updateData.customWorkingHours;
+      const { availableSlots, customWorkingHours, ...cleanUpdateData } = updateData;
 
       const response = await fetch(`/api/settlements/${settlement.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(updateData),
+        body: JSON.stringify(cleanUpdateData),
       });
 
       if (!response.ok) throw new Error('Failed to update settlement');
@@ -232,7 +232,7 @@ export default function SettlementEditModal({
     }
   };
 
-  const handleInputChange = (field: keyof FormData, value: string | number | null) => {
+  const handleInputChange = (field: keyof SettlementFormData, value: string | number | null) => {
     setFormData(prev => ({ ...prev, [field]: value }));
 
     // Reset sub-region when region changes
