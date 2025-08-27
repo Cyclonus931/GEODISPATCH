@@ -334,6 +334,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Excel upload route for fault types (Admin only)
+  app.post('/api/upload/fault-types', isAuthenticated, requireAdmin, upload.single('excel'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "לא הועלה קובץ" });
+      }
+
+      // Parse Excel file
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+
+      // Convert to JSON
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+      if (!jsonData.length) {
+        return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
+      }
+
+      let processed = 0;
+      let errors: string[] = [];
+
+      // Process each row
+      for (const row: any of jsonData) {
+        try {
+          // Get the row values
+          const faultTypeName = String(row['סוג פק"ע'] || row['Fault Type'] || row.faultType || '').trim();
+          const durationStr = String(row['משך טיפול בדקות'] || row['Duration Minutes'] || row.duration || '').trim();
+          const slaStr = String(row['מקסימלי בימי עסקים'] || row['SLA Days'] || row.sla || '').trim();
+
+          // Skip empty rows
+          if (!faultTypeName) {
+            continue;
+          }
+
+          // Parse duration and SLA
+          const durationMinutes = parseInt(durationStr) || 60;
+          const slaDays = parseInt(slaStr) || 1;
+
+          // Validate values
+          if (durationMinutes < 1 || durationMinutes > 1440) { // 1 minute to 24 hours
+            errors.push(`שורה ${processed + 1}: משך טיפול לא תקין (1-1440 דקות)`);
+            continue;
+          }
+
+          if (slaDays < 1 || slaDays > 30) { // 1 to 30 business days
+            errors.push(`שורה ${processed + 1}: SLA לא תקין (1-30 ימי עסקים)`);
+            continue;
+          }
+
+          // Create fault type data
+          const faultTypeData = {
+            name: faultTypeName,
+            nameHebrew: faultTypeName,
+            durationMinutes: durationMinutes,
+            slaDays: slaDays
+          };
+
+          // Create fault type
+          await storage.createFaultType(faultTypeData);
+          processed++;
+
+        } catch (error: any) {
+          const errorMsg = `שורה ${processed + 1}: ${error.message}`;
+          errors.push(errorMsg);
+          console.error("Excel row processing error:", errorMsg, error);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'UPLOAD_FAULT_TYPES_EXCEL', 'fault_types', 'bulk');
+
+      res.json({
+        message: `עובדו ${processed} סוגי פק"עות בהצלחה`,
+        processed,
+        errors
+      });
+
+    } catch (error) {
+      console.error("Excel upload error:", error);
+      res.status(500).json({ message: "שגיאה בעיבוד קובץ Excel" });
+    }
+  });
+
   // Excel upload route (Admin only)
   app.post('/api/upload/settlements', isAuthenticated, requireAdmin, upload.single('excel'), async (req: any, res) => {
     try {

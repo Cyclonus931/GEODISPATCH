@@ -20,12 +20,91 @@ import {
 import { Label } from "@/components/ui/label";
 import { Contractor, FaultType, Region } from "@shared/schema";
 import SettlementsManagement from "@/components/settlements-management";
+import { ExcelIcon } from "lucide-react"; // Assuming you have lucide-react installed for icons
+
+// Placeholder for the new component that will handle Excel uploads for fault types
+// In a real scenario, this component would be in its own file (e.g., components/FaultTypesExcelUpload.tsx)
+// and imported above. For this example, we'll define it inline.
+const FaultTypesExcelUpload = ({ onUploadComplete }: { onUploadComplete: () => void }) => {
+  const [file, setFile] = useState<File | null>(null);
+  const { toast } = useToast();
+
+  const uploadMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const response = await apiRequest('POST', '/api/fault-types/upload-excel', formData);
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "העלאת קבצים הצליחה",
+        description: "סוגי הפק"עות עודכנו בהצלחה מקובץ האקסל.",
+      });
+      setFile(null); // Clear the selected file
+      onUploadComplete(); // Invalidate queries or refresh data
+    },
+    onError: (error: any) => {
+      toast({
+        title: "שגיאה בהעלאת קבצים",
+        description: error.message || "נא לנסות שוב",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) {
+      setFile(event.target.files[0]);
+    }
+  };
+
+  const handleUpload = () => {
+    if (!file) {
+      toast({
+        title: "שגיאה",
+        description: "בחר קובץ להעלאה",
+        variant: "destructive",
+      });
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    uploadMutation.mutate(formData);
+  };
+
+  return (
+    <div className="flex items-center space-x-4 p-4 border border-dashed border-gray-300 rounded-md bg-gray-50">
+      <Input
+        type="file"
+        accept=".xlsx, .xls"
+        onChange={handleFileChange}
+        className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+      />
+      <Button
+        onClick={handleUpload}
+        disabled={!file || uploadMutation.isPending}
+        className="bg-blue-600 hover:bg-blue-700"
+      >
+        {uploadMutation.isPending ? 'מעלה...' : (
+          <>
+            <ExcelIcon className="h-4 w-4 mr-2" />
+            העלאת אקסל
+          </>
+        )}
+      </Button>
+      {file && <span className="text-sm text-gray-700">{file.name}</span>}
+    </div>
+  );
+};
+
 
 export default function ManagementView() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   const [contractorForm, setContractorForm] = useState({
     name: '',
     email: '',
@@ -211,10 +290,10 @@ export default function ManagementView() {
 
   const handleExportData = () => {
     // Create a simple CSV export
-    const csvData = contractors.map((contractor: any) => 
+    const csvData = contractors.map((contractor: any) =>
       `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${contractor.priority}`
     ).join('\n');
-    
+
     const blob = new Blob([`Name,Email,Phone,Priority\n${csvData}`], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -222,7 +301,7 @@ export default function ManagementView() {
     a.download = 'contractors-export.csv';
     a.click();
     window.URL.revokeObjectURL(url);
-    
+
     toast({
       title: "נתונים יוצאו בהצלחה",
       description: "קובץ הנתונים הורד למחשב",
@@ -255,10 +334,10 @@ export default function ManagementView() {
 
       {/* Settlements Management Section */}
       <SettlementsManagement />
-      
+
       {/* Rest of Management Components */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      
+
       {/* Contractor Management */}
       <Card>
         <CardHeader>
@@ -359,7 +438,7 @@ export default function ManagementView() {
                 {contractors.length}
               </Badge>
             </div>
-            
+
             {/* Contractor List */}
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {contractors.length === 0 ? (
@@ -409,7 +488,7 @@ export default function ManagementView() {
           </div>
         </CardContent>
       </Card>
-      
+
       {/* Fault Types Management */}
       <Card>
         <CardHeader>
@@ -484,6 +563,11 @@ export default function ManagementView() {
           </div>
         </CardHeader>
         <CardContent>
+          {/* Excel Upload for Fault Types */}
+          <div className="mb-6">
+            <h3 className="text-lg font-medium mb-3">העלאת קובץ Excel - סוגי פק"עות</h3>
+            <FaultTypesExcelUpload onUploadComplete={() => queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] })} />
+          </div>
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">סה"כ סוגי פק"עות</span>
@@ -491,7 +575,7 @@ export default function ManagementView() {
                 {faultTypes.length}
               </Badge>
             </div>
-            
+
             {/* Fault Types List */}
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {faultTypes.length === 0 ? (
@@ -534,7 +618,7 @@ export default function ManagementView() {
           </div>
         </CardContent>
       </Card>
-      
+
       {/* System Settings */}
       <Card className="lg:col-span-2">
         <CardHeader>
@@ -548,7 +632,7 @@ export default function ManagementView() {
             {/* General Settings */}
             <div className="space-y-4">
               <h4 className="font-medium text-gray-800 border-b pb-2">הגדרות כלליות</h4>
-              
+
               <div>
                 <Label htmlFor="google-maps-api-key">מפתח Google Maps API</Label>
                 <Input
@@ -561,7 +645,7 @@ export default function ManagementView() {
                 />
                 <p className="text-xs text-gray-500 mt-1">נדרש לפונקציונליות המפה וחישוב מרחקים</p>
               </div>
-              
+
               <div>
                 <Label htmlFor="map-center-lat">מרכז מפה - קו רוחב</Label>
                 <Input
@@ -573,7 +657,7 @@ export default function ManagementView() {
                   data-testid="input-map-center-lat"
                 />
               </div>
-              
+
               <div>
                 <Label htmlFor="map-center-lng">מרכז מפה - קו אורך</Label>
                 <Input
@@ -585,7 +669,7 @@ export default function ManagementView() {
                   data-testid="input-map-center-lng"
                 />
               </div>
-              
+
               <div>
                 <Label htmlFor="map-zoom">רמת זום ברירת מחדל</Label>
                 <Input
@@ -599,11 +683,11 @@ export default function ManagementView() {
                 />
               </div>
             </div>
-            
+
             {/* Data Management */}
             <div className="space-y-4">
               <h4 className="font-medium text-gray-800 border-b pb-2">ניהול נתונים</h4>
-              
+
               <Button
                 onClick={handleExportData}
                 className="w-full bg-blue-600 hover:bg-blue-700"
@@ -612,7 +696,7 @@ export default function ManagementView() {
                 <i className="fas fa-download mr-2"></i>
                 ייצוא נתונים
               </Button>
-              
+
               <Button
                 variant="outline"
                 className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
@@ -621,7 +705,7 @@ export default function ManagementView() {
                 <i className="fas fa-save mr-2"></i>
                 גיבוי נתונים
               </Button>
-              
+
               <Button
                 variant="destructive"
                 className="w-full"
@@ -630,14 +714,14 @@ export default function ManagementView() {
                 <i className="fas fa-trash mr-2"></i>
                 איפוס נתונים
               </Button>
-              
+
               <div className="text-xs text-gray-500 mt-2 space-y-1">
                 <p>גיבוי אחרון: {new Date().toLocaleDateString('he-IL')} {new Date().toLocaleTimeString('he-IL')}</p>
                 <p>גודל בסיס נתונים: 2.4 MB</p>
               </div>
             </div>
           </div>
-          
+
           <div className="mt-6 pt-6 border-t">
             <Button
               onClick={() => systemSettingsMutation.mutate(systemSettings)}
