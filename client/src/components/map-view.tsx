@@ -58,6 +58,12 @@ export default function MapView() {
     },
   });
 
+  // Fetch system settings for map configuration
+  const { data: systemSettings } = useQuery({
+    queryKey: ['/api/system-settings'],
+    queryFn: () => fetch('/api/system-settings', { credentials: "include" }).then(res => res.json()),
+  });
+
   // Create a color mapping for sub-regions
   const subRegionColorMap = subRegions?.reduce((acc: Record<string, string>, subRegion: SubRegion) => {
     acc[subRegion.id] = subRegion.color;
@@ -200,6 +206,11 @@ export default function MapView() {
               className="w-full h-96"
               colorMode={colorMode}
               showLegend={showLegend}
+              mapCenter={systemSettings ? { 
+                lat: systemSettings.mapCenterLatitude || 31.5, 
+                lng: systemSettings.mapCenterLongitude || 34.75 
+              } : { lat: 31.5, lng: 34.75 }}
+              zoomLevel={systemSettings?.mapZoomLevel || 7}
             />
           </CardContent>
         </Card>

@@ -25,6 +25,8 @@ interface GoogleMapProps {
   className?: string;
   colorMode?: 'subregion' | 'region';
   showLegend?: boolean;
+  mapCenter?: { lat: number; lng: number };
+  zoomLevel?: number;
 }
 
 export default function GoogleMap({ 
@@ -33,7 +35,9 @@ export default function GoogleMap({
   onSettlementClick,
   className = "w-full h-96",
   colorMode = 'subregion',
-  showLegend = true
+  showLegend = true,
+  mapCenter = { lat: 31.5, lng: 34.75 },
+  zoomLevel = 7
 }: GoogleMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
@@ -79,8 +83,8 @@ export default function GoogleMap({
         
         if (mapRef.current) {
           const mapInstance = new (window as any).google.maps.Map(mapRef.current, {
-            center: { lat: 31.5, lng: 34.75 }, // Center of Israel
-            zoom: 7,
+            center: mapCenter,
+            zoom: zoomLevel,
             mapTypeId: (window as any).google.maps.MapTypeId.ROADMAP,
             mapTypeControl: true,
             streetViewControl: false,
