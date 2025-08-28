@@ -261,7 +261,7 @@ export default function UserManagement() {
                   <div key={user.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                        {user.fullName?.[0] || user.username[0]}
+                        {(user.fullName && user.fullName[0]) || (user.username && user.username[0]) || '?'}
                       </div>
                       <div>
                         <p className="font-medium text-gray-900">{user.fullName || user.username}</p>
