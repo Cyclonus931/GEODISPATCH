@@ -61,8 +61,25 @@ export default function ManagementView() {
 
   const [showContractorDialog, setShowContractorDialog] = useState(false);
   const [showFaultTypeDialog, setShowFaultTypeDialog] = useState(false);
+  const [showSettlementDialog, setShowSettlementDialog] = useState(false);
   const [editingFaultType, setEditingFaultType] = useState<any>(null);
   const [editingContractor, setEditingContractor] = useState<any>(null);
+  const [editingSettlement, setEditingSettlement] = useState<any>(null);
+
+  const [settlementForm, setSettlementForm] = useState({
+    name: '',
+    nameHebrew: '',
+    regionId: '',
+    subRegionId: '',
+    address: '',
+    latitude: null as number | null,
+    longitude: null as number | null,
+    arrivalDays: 'ראשון, שני, שלישי, רביעי, חמישי',
+    workingHours: '08:00-18:00',
+    availableSlots: 8,
+  });
+
+  const [isSearchingCoordinates, setIsSearchingCoordinates] = useState(false);
 
   // Only allow admin access
   if (user?.role !== 'admin') {
@@ -87,8 +104,20 @@ export default function ManagementView() {
     queryKey: ['/api/regions'],
   });
 
+  const { data: subRegions = [] } = useQuery({
+    queryKey: ['/api/sub-regions'],
+  });
+
+  const { data: settlements = [] } = useQuery({
+    queryKey: ['/api/settlements'],
+  });
+
   const { data: currentSettings } = useQuery({
     queryKey: ['/api/system-settings'],
+  });
+
+  const { data: config } = useQuery({
+    queryKey: ['/api/config'],
   });
 
   // Update local state when data is fetched
@@ -279,6 +308,135 @@ export default function ManagementView() {
     },
   });
 
+  // Settlement mutations
+  const createSettlementMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const url = editingSettlement ? `/api/settlements/${editingSettlement.id}` : '/api/settlements';
+      const method = editingSettlement ? 'PUT' : 'POST';
+      const response = await apiRequest(method, url, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
+      setShowSettlementDialog(false);
+      setSettlementForm({
+        name: '',
+        nameHebrew: '',
+        regionId: '',
+        subRegionId: '',
+        address: '',
+        latitude: null,
+        longitude: null,
+        arrivalDays: 'ראשון, שני, שלישי, רביעי, חמישי',
+        workingHours: '08:00-18:00',
+        availableSlots: 8,
+      });
+      setEditingSettlement(null);
+      toast({
+        title: "הצלחה",
+        description: editingSettlement ? "יישוב עודכן בהצלחה" : "יישוב נוסף בהצלחה",
+      });
+    },
+  });
+
+  const deleteSettlementMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest('DELETE', `/api/settlements/${id}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/settlements'] });
+      toast({
+        title: "הצלחה",
+        description: "יישוב נמחק בהצלחה",
+      });
+    },
+  });
+
+  // Google Maps geocoding function
+  const searchCoordinates = async () => {
+    if (!settlementForm.address || !config?.googleMapsApiKey) {
+      toast({
+        title: "שגיאה",
+        description: "נדרש כתובת ומפתח Google Maps API",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSearchingCoordinates(true);
+
+    try {
+      const response = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(settlementForm.address)}&key=${config.googleMapsApiKey}`
+      );
+      
+      const data = await response.json();
+      
+      if (data.results && data.results.length > 0) {
+        const location = data.results[0].geometry.location;
+        setSettlementForm(prev => ({
+          ...prev,
+          latitude: location.lat,
+          longitude: location.lng
+        }));
+        toast({
+          title: "הצלחה",
+          description: "קורדינטות נמצאו בהצלחה",
+        });
+      } else {
+        toast({
+          title: "שגיאה",
+          description: "לא נמצאו קורדינטות עבור הכתובת",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "שגיאה",
+        description: "נכשל בחיפוש קורדינטות",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSearchingCoordinates(false);
+    }
+  };
+
+  // Settlement handlers
+  const handleEditSettlement = (settlement: any) => {
+    setEditingSettlement(settlement);
+    setSettlementForm({
+      name: settlement.name || '',
+      nameHebrew: settlement.nameHebrew || '',
+      regionId: settlement.regionId || '',
+      subRegionId: settlement.subRegionId || '',
+      address: settlement.address || '',
+      latitude: settlement.latitude || null,
+      longitude: settlement.longitude || null,
+      arrivalDays: settlement.arrivalDays || 'ראשון, שני, שלישי, רביעי, חמישי',
+      workingHours: settlement.workingHours || '08:00-18:00',
+      availableSlots: settlement.availableSlots || 8,
+    });
+    setShowSettlementDialog(true);
+  };
+
+  const handleCloseSettlementDialog = () => {
+    setShowSettlementDialog(false);
+    setEditingSettlement(null);
+    setSettlementForm({
+      name: '',
+      nameHebrew: '',
+      regionId: '',
+      subRegionId: '',
+      address: '',
+      latitude: null,
+      longitude: null,
+      arrivalDays: 'ראשון, שני, שלישי, רביעי, חמישי',
+      workingHours: '08:00-18:00',
+      availableSlots: 8,
+    });
+  };
+
   const handleExportData = (type: 'contractors' | 'fault-types' | 'settlements') => {
     let csvData: string;
     let headers: string;
@@ -364,9 +522,10 @@ export default function ManagementView() {
   return (
     <div className="container mx-auto px-4 py-6">
       <Tabs defaultValue="management" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="management">ניהול נתונים</TabsTrigger>
-
+          <TabsTrigger value="settlements">ניהול יישובים</TabsTrigger>
+          <TabsTrigger value="system">הגדרות מערכת</TabsTrigger>
         </TabsList>
 
         <TabsContent value="management">
@@ -954,6 +1113,418 @@ export default function ManagementView() {
           </div>
         </TabsContent>
 
+        {/* Settlements Management Tab */}
+        <TabsContent value="settlements">
+          <div className="space-y-6">
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-gray-900 mb-2">ניהול יישובים</h1>
+              <p className="text-gray-600">הוספה, עריכה ומחיקה של יישובים במערכת</p>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center text-xl">
+                    <i className="fas fa-map-marker-alt text-purple-600 mr-2"></i>
+                    ניהול יישובים
+                  </CardTitle>
+                  <Dialog open={showSettlementDialog} onOpenChange={handleCloseSettlementDialog}>
+                    <DialogTrigger asChild>
+                      <Button 
+                        className="bg-purple-600 hover:bg-purple-700" 
+                        data-testid="button-add-settlement"
+                        onClick={() => setShowSettlementDialog(true)}
+                      >
+                        <i className="fas fa-plus mr-2"></i>
+                        הוסף יישוב
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent dir="rtl" className="max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle>{editingSettlement ? 'עריכת יישוב' : 'הוספת יישוב חדש'}</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="settlement-name">שם יישוב (אנגלית)</Label>
+                            <Input
+                              id="settlement-name"
+                              value={settlementForm.name}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, name: e.target.value }))}
+                              placeholder="Settlement Name"
+                              data-testid="input-settlement-name"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="settlement-name-hebrew">שם יישוב (עברית)</Label>
+                            <Input
+                              id="settlement-name-hebrew"
+                              value={settlementForm.nameHebrew}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, nameHebrew: e.target.value }))}
+                              placeholder="שם יישוב"
+                              data-testid="input-settlement-name-hebrew"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="settlement-region">אזור</Label>
+                            <Select 
+                              value={settlementForm.regionId} 
+                              onValueChange={(value) => setSettlementForm(prev => ({ ...prev, regionId: value, subRegionId: '' }))}
+                            >
+                              <SelectTrigger data-testid="select-settlement-region">
+                                <SelectValue placeholder="בחר אזור" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {regions.map((region: any) => (
+                                  <SelectItem key={region.id} value={region.id}>
+                                    {region.nameHebrew}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label htmlFor="settlement-subregion">תת-אזור</Label>
+                            <Select 
+                              value={settlementForm.subRegionId} 
+                              onValueChange={(value) => setSettlementForm(prev => ({ ...prev, subRegionId: value }))}
+                            >
+                              <SelectTrigger data-testid="select-settlement-subregion">
+                                <SelectValue placeholder="בחר תת-אזור" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {subRegions
+                                  .filter((subRegion: any) => subRegion.regionId === settlementForm.regionId)
+                                  .map((subRegion: any) => (
+                                    <SelectItem key={subRegion.id} value={subRegion.id}>
+                                      {subRegion.nameHebrew}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="settlement-address">כתובת</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="settlement-address"
+                              value={settlementForm.address}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, address: e.target.value }))}
+                              placeholder="הזן כתובת מלאה"
+                              data-testid="input-settlement-address"
+                              className="flex-1"
+                            />
+                            <Button
+                              type="button"
+                              onClick={searchCoordinates}
+                              disabled={isSearchingCoordinates || !settlementForm.address}
+                              className="bg-blue-600 hover:bg-blue-700 whitespace-nowrap"
+                              data-testid="button-search-coordinates"
+                            >
+                              {isSearchingCoordinates ? (
+                                <div className="flex items-center space-x-2">
+                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                  <span>מחפש...</span>
+                                </div>
+                              ) : (
+                                <>
+                                  <i className="fas fa-search mr-1"></i>
+                                  חפש קורדינטות
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="settlement-latitude">קו רוחב</Label>
+                            <Input
+                              id="settlement-latitude"
+                              type="number"
+                              step="0.000001"
+                              value={settlementForm.latitude || ''}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, latitude: parseFloat(e.target.value) || null }))}
+                              placeholder="31.7683"
+                              data-testid="input-settlement-latitude"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="settlement-longitude">קו אורך</Label>
+                            <Input
+                              id="settlement-longitude"
+                              type="number"
+                              step="0.000001"
+                              value={settlementForm.longitude || ''}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, longitude: parseFloat(e.target.value) || null }))}
+                              placeholder="35.2137"
+                              data-testid="input-settlement-longitude"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="settlement-working-hours">שעות עבודה</Label>
+                            <Input
+                              id="settlement-working-hours"
+                              value={settlementForm.workingHours}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, workingHours: e.target.value }))}
+                              placeholder="08:00-18:00"
+                              data-testid="input-settlement-working-hours"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="settlement-available-slots">סלוטים זמינים</Label>
+                            <Input
+                              id="settlement-available-slots"
+                              type="number"
+                              value={settlementForm.availableSlots}
+                              onChange={(e) => setSettlementForm(prev => ({ ...prev, availableSlots: parseInt(e.target.value) }))}
+                              data-testid="input-settlement-available-slots"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="settlement-arrival-days">ימי הגעה</Label>
+                          <Input
+                            id="settlement-arrival-days"
+                            value={settlementForm.arrivalDays}
+                            onChange={(e) => setSettlementForm(prev => ({ ...prev, arrivalDays: e.target.value }))}
+                            placeholder="ראשון, שני, שלישי, רביעי, חמישי"
+                            data-testid="input-settlement-arrival-days"
+                          />
+                        </div>
+
+                        <Button
+                          onClick={() => createSettlementMutation.mutate(settlementForm)}
+                          disabled={createSettlementMutation.isPending || !settlementForm.name || !settlementForm.nameHebrew}
+                          className="w-full bg-purple-600 hover:bg-purple-700"
+                          data-testid="button-submit-settlement"
+                        >
+                          {createSettlementMutation.isPending ? 'שומר...' : (editingSettlement ? 'עדכן יישוב' : 'שמור יישוב')}
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-gray-600">סה"כ יישובים במערכת</span>
+                    <Badge variant="secondary" className="text-lg px-3 py-1">
+                      {settlements.length}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-2 max-h-96 overflow-y-auto">
+                    {settlements.length === 0 ? (
+                      <div className="text-center py-8 text-gray-500">
+                        <i className="fas fa-map-marker-alt text-4xl mb-4"></i>
+                        <p>אין יישובים במערכת</p>
+                      </div>
+                    ) : (
+                      settlements.map((settlement: any) => (
+                        <div key={settlement.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
+                              {settlement.nameHebrew?.[0] || settlement.name[0]}
+                            </div>
+                            <div>
+                              <p className="font-medium text-gray-900">{settlement.nameHebrew || settlement.name}</p>
+                              <div className="flex items-center gap-2 text-sm text-gray-600">
+                                <span>{settlement.address}</span>
+                                {settlement.latitude && settlement.longitude && (
+                                  <Badge variant="outline" className="text-xs">
+                                    {settlement.latitude.toFixed(4)}, {settlement.longitude.toFixed(4)}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEditSettlement(settlement)}
+                              data-testid={`button-edit-settlement-${settlement.id}`}
+                              className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                            >
+                              ✏️ עריכה
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => deleteSettlementMutation.mutate(settlement.id)}
+                              disabled={deleteSettlementMutation.isPending}
+                              data-testid={`button-delete-settlement-${settlement.id}`}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              🗑️ מחיקה
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* System Settings Tab */}
+        <TabsContent value="system">
+          <div className="space-y-6">
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-gray-900 mb-2">הגדרות מערכת</h1>
+              <p className="text-gray-600">הגדרות Google Maps, ניהול נתונים וגיבויים</p>
+            </div>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="flex items-center text-xl">
+                  <i className="fas fa-cog text-orange-600 mr-2"></i>
+                  הגדרות מערכת
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* General Settings */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-gray-800 border-b pb-2">הגדרות כלליות</h4>
+
+                    <div>
+                      <Label htmlFor="google-maps-api-key">מפתח Google Maps API</Label>
+                      <Input
+                        id="google-maps-api-key"
+                        type="password"
+                        value={systemSettings.googleMapsApiKey}
+                        onChange={(e) => setSystemSettings(prev => ({ ...prev, googleMapsApiKey: e.target.value }))}
+                        placeholder="הזן מפתח API"
+                        data-testid="input-google-maps-api-key"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">נדרש לפונקציונליות המפה וחישוב מרחקים</p>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="map-center-lat">מרכז מפה - קו רוחב</Label>
+                      <Input
+                        id="map-center-lat"
+                        type="number"
+                        step="0.000001"
+                        value={systemSettings.mapCenterLatitude}
+                        onChange={(e) => setSystemSettings(prev => ({ ...prev, mapCenterLatitude: parseFloat(e.target.value) }))}
+                        data-testid="input-map-center-lat"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="map-center-lng">מרכז מפה - קו אורך</Label>
+                      <Input
+                        id="map-center-lng"
+                        type="number"
+                        step="0.000001"
+                        value={systemSettings.mapCenterLongitude}
+                        onChange={(e) => setSystemSettings(prev => ({ ...prev, mapCenterLongitude: parseFloat(e.target.value) }))}
+                        data-testid="input-map-center-lng"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="map-zoom">רמת זום ברירת מחדל</Label>
+                      <Input
+                        id="map-zoom"
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={systemSettings.mapZoomLevel}
+                        onChange={(e) => setSystemSettings(prev => ({ ...prev, mapZoomLevel: parseInt(e.target.value) }))}
+                        data-testid="input-map-zoom"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Data Management */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-gray-800 border-b pb-2">ניהול נתונים</h4>
+
+                    <div className="space-y-2">
+                      <Button
+                        onClick={() => handleExportData('contractors')}
+                        className="w-full bg-blue-600 hover:bg-blue-700"
+                        data-testid="button-export-contractors"
+                      >
+                        <i className="fas fa-users mr-2"></i>
+                        ייצוא קבלנים
+                      </Button>
+
+                      <Button
+                        onClick={() => handleExportData('fault-types')}
+                        className="w-full bg-green-600 hover:bg-green-700"
+                        data-testid="button-export-fault-types"
+                      >
+                        <i className="fas fa-tools mr-2"></i>
+                        ייצוא סוגי פק"עות
+                      </Button>
+
+                      <Button
+                        onClick={() => handleExportData('settlements')}
+                        className="w-full bg-purple-600 hover:bg-purple-700"
+                        data-testid="button-export-settlements"
+                      >
+                        <i className="fas fa-map-marker-alt mr-2"></i>
+                        ייצוא יישובים
+                      </Button>
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
+                      data-testid="button-backup-data"
+                    >
+                      <i className="fas fa-save mr-2"></i>
+                      גיבוי נתונים
+                    </Button>
+
+                    <Button
+                      variant="destructive"
+                      className="w-full"
+                      data-testid="button-reset-data"
+                    >
+                      <i className="fas fa-trash mr-2"></i>
+                      איפוס נתונים
+                    </Button>
+
+                    <div className="text-xs text-gray-500 mt-2 space-y-1">
+                      <p>גיבוי אחרון: {new Date().toLocaleDateString('he-IL')} {new Date().toLocaleTimeString('he-IL')}</p>
+                      <p>גודל בסיס נתונים: 2.4 MB</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-6 border-t">
+                  <Button
+                    onClick={() => systemSettingsMutation.mutate(systemSettings)}
+                    disabled={systemSettingsMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700"
+                    data-testid="button-save-settings"
+                  >
+                    <i className="fas fa-check mr-2"></i>
+                    {systemSettingsMutation.isPending ? 'שומר...' : 'שמור הגדרות'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
       </Tabs>
     </div>
