@@ -10,6 +10,25 @@ The application supports two user roles: Admin users who can manage data and upl
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (August 28, 2025)
+
+### Fault Types Excel Upload & Management
+- ✓ Fixed Excel upload functionality - changed from apiRequest to direct fetch for better multipart form data handling
+- ✓ Added intelligent column name detection for Hebrew and English Excel files
+- ✓ Added user guidance for Excel file format requirements
+- ✓ Enhanced error logging and debugging for Excel processing
+- ✓ Confirmed edit and delete functionality exists in UI with proper buttons
+
+### UI/UX Improvements  
+- ✓ Removed "תת-אזור" prefix from all sub-region displays
+- ✓ Clean sub-region names now show only color indicator with name
+- ✓ Updated table headers from "תת-אזור" to "אזור משני"
+- ✓ Applied text cleaning across map view, Google map legend, and color legend components
+
+### Database Cleanup
+- ✓ Removed old hardcoded sub-regions (חיפה, באר שבע, רמת גן) from database
+- Working hours default to 08:00-18:00, arrival days Sunday-Thursday as requested
+
 ## System Architecture
 
 ### Frontend Architecture

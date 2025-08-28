@@ -353,21 +353,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
       }
 
+      // Log the structure for debugging
+      console.log("Excel data sample:", jsonData[0]);
+      console.log("Available columns:", Object.keys(jsonData[0] || {}));
+
       let processed = 0;
       let errors: string[] = [];
 
       // Process each row
       for (const row of jsonData) {
         try {
+          // Get all possible keys from the row
+          const rowKeys = Object.keys(row as any);
+          
+          // More flexible column matching
+          const faultTypeKey = rowKeys.find(key => 
+            key.includes('פק') || key.includes('סוג') || 
+            key.toLowerCase().includes('fault') || key.toLowerCase().includes('type') ||
+            key.toLowerCase().includes('name') || key.toLowerCase().includes('שם')
+          );
+          
+          const durationKey = rowKeys.find(key => 
+            key.includes('דקות') || key.includes('משך') || key.includes('זמן') ||
+            key.toLowerCase().includes('duration') || key.toLowerCase().includes('minute') ||
+            key.toLowerCase().includes('time')
+          );
+          
+          const slaKey = rowKeys.find(key => 
+            key.includes('sla') || key.includes('ימי') || key.includes('ימים') ||
+            key.toLowerCase().includes('sla') || key.toLowerCase().includes('day')
+          );
+
           // Get the row values
-          const faultTypeName = String((row as any)['סוג פק"ע'] || (row as any)['Fault Type'] || (row as any).faultType || '').trim();
-          const durationStr = String((row as any)['משך טיפול בדקות'] || (row as any)['Duration Minutes'] || (row as any).duration || '').trim();
-          const slaStr = String((row as any)['מקסימלי בימי עסקים'] || (row as any)['SLA Days'] || (row as any).sla || '').trim();
+          const faultTypeName = String((row as any)[faultTypeKey || ''] || '').trim();
+          const durationStr = String((row as any)[durationKey || ''] || '60').trim();
+          const slaStr = String((row as any)[slaKey || ''] || '1').trim();
 
           // Skip empty rows
           if (!faultTypeName) {
+            console.log("Skipping empty row:", row);
             continue;
           }
+          
+          console.log(`Processing row: ${faultTypeName}, ${durationStr}, ${slaStr}`);
 
           // Parse duration and SLA
           const durationMinutes = parseInt(durationStr) || 60;
@@ -393,7 +421,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
 
           // Create fault type
-          await storage.createFaultType(faultTypeData);
+          const createdFaultType = await storage.createFaultType(faultTypeData);
+          console.log("Created fault type:", createdFaultType);
           processed++;
 
         } catch (error: any) {

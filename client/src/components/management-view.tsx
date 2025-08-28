@@ -506,6 +506,13 @@ export default function ManagementView() {
           {/* Excel Upload for Fault Types */}
           <div className="mb-6">
             <h3 className="text-lg font-medium mb-3">העלאת קובץ Excel - סוגי פק"עות</h3>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+              <h4 className="text-sm font-medium text-blue-800 mb-2">פורמט קובץ נדרש:</h4>
+              <div className="text-xs text-blue-700 space-y-1">
+                <p>עמודות נדרשות: <strong>סוג פק"ע</strong> (או Name), <strong>משך בדקות</strong> (או Duration), <strong>SLA ימים</strong> (או SLA)</p>
+                <p>דוגמה: תקלת אינטרנט | 60 | 1</p>
+              </div>
+            </div>
             <FaultTypesExcelUpload onUploadComplete={() => queryClient.invalidateQueries({ queryKey: ['/api/fault-types'] })} />
           </div>
           <div className="space-y-4">
