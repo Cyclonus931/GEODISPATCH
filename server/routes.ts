@@ -616,6 +616,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Excel upload route for contractors
+  app.post('/api/contractors/upload-excel', isAuthenticated, requireAdmin, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "לא נבחר קובץ" });
+      }
+
+      const workbook = XLSX.readFile(req.file.path);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+      if (jsonData.length === 0) {
+        return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
+      }
+
+      let processedCount = 0;
+      const errors: string[] = [];
+
+      // Helper functions for mapping data
+      function mapPriority(priority: string): string {
+        const priorityMap: { [key: string]: string } = {
+          'נמוכה': 'low',
+          'רגילה': 'normal', 
+          'גבוהה': 'high',
+          'low': 'low',
+          'normal': 'normal',
+          'high': 'high'
+        };
+        return priorityMap[priority] || 'normal';
+      }
+
+      function mapContractorType(type: string): string {
+        const typeMap: { [key: string]: string } = {
+          'רגיל': 'regular',
+          'נקסטקום': 'nextcom',
+          'regular': 'regular',
+          'nextcom': 'nextcom'
+        };
+        return typeMap[type] || 'regular';
+      }
+
+      for (const row of jsonData as any[]) {
+        try {
+          // Column mapping with Hebrew and English support
+          const contractorData: any = {
+            name: row['שם קבלן'] || row['שם'] || row['Name'] || row['Contractor Name'] || '',
+            email: row['דוא"ל'] || row['Email'] || row['email'] || '',
+            phone: row['טלפון'] || row['Phone'] || row['phone'] || '',
+            priority: mapPriority(row['עדיפות'] || row['Priority'] || 'רגילה'),
+            contractorType: mapContractorType(row['סוג קבלן'] || row['Contractor Type'] || 'רגיל'),
+            workingHours: row['שעות עבודה'] || row['Working Hours'] || '08:00-18:00',
+            maxTravelMinutes: parseInt(row['זמן נסיעה מקסימלי'] || row['Max Travel'] || '40') || 40,
+            slotDuration: parseInt(row['משך סלוט'] || row['Slot Duration'] || '120') || 120,
+            slotsPerWeek: parseInt(row['סלוטים בשבוע'] || row['Slots Per Week'] || '2') || 2,
+          };
+
+          // Handle available settlements for Nextcom contractors
+          const settlementsStr = row['יישובים זמינים'] || row['Available Settlements'] || '';
+          if (settlementsStr && contractorData.contractorType === 'nextcom') {
+            contractorData.availableSettlements = settlementsStr
+              .split(';')
+              .map((s: string) => s.trim())
+              .filter(Boolean);
+          } else {
+            contractorData.availableSettlements = [];
+          }
+
+          // Find region by Hebrew name
+          const regionName = row['אזור'] || row['Region'] || '';
+          const regions = await storage.getAllRegions();
+          const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
+          if (region) {
+            contractorData.regionId = region.id;
+          }
+
+          // Validate required fields
+          if (!contractorData.name || !contractorData.email) {
+            errors.push(`שורה ${processedCount + 1}: חסרים פרטים חובה (שם/דוא"ל)`);
+            continue;
+          }
+
+          await storage.createContractor(contractorData);
+          processedCount++;
+
+          // Small delay to prevent overwhelming the database
+          await new Promise(resolve => setTimeout(resolve, 50));
+
+        } catch (error) {
+          const contractorName = (row as any)['שם קבלן'] || (row as any)['שם'] || 'שורה ' + (processedCount + 1);
+          errors.push(`${contractorName}: שגיאה`);
+        }
+      }
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_CONTRACTORS', 'contractors', `${processedCount} uploaded`);
+
+      // Clean up uploaded file
+      fs.unlinkSync(req.file.path);
+
+      res.json({
+        success: true,
+        processedCount,
+        errorCount: errors.length,
+        errors: errors.slice(0, 10) // Return first 10 errors
+      });
+
+    } catch (error) {
+      console.error("Excel upload error:", error);
+      // Clean up file if error occurred
+      if (req.file?.path) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (cleanupError) {
+          console.error("File cleanup error:", cleanupError);
+        }
+      }
+      res.status(500).json({ message: "שגיאה בעיבוד קובץ Excel" });
+    }
+  });
+
   app.post('/api/contractors', isAuthenticated, requireAdmin, async (req: any, res) => {
     try {
       const validatedData = insertContractorSchema.parse(req.body);

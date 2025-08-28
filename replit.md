@@ -12,42 +12,38 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (August 28, 2025)
 
-### Complete Edit & Delete Functionality
-- ✓ Added complete edit and delete functionality for contractors in management view
-- ✓ Added complete edit and delete functionality for fault types in management view
-- ✓ Updated dialogs to show proper titles (Add vs Edit) based on context
-- ✓ Fixed all onClick handlers for edit and delete buttons
+### Advanced Contractor Management System
+- ✓ **Dual Contractor Types**: Regular contractors (08:00-18:00) vs. Nextcom contractors (limited slots)
+- ✓ **Dynamic Form**: Contractor form adapts to show relevant fields based on type selection
+- ✓ **Settlement Assignment**: Nextcom contractors can be assigned to specific settlements
+- ✓ **Slot Configuration**: Configurable slot duration (2-4 hours) and weekly frequency
+- ✓ **Excel Upload**: Complete Excel import system for contractors with template
+- ✓ **Database Schema**: Extended contractors table with new fields for contractor types
 
-### Enhanced Data Export System
-- ✓ Replaced single export button with 3 separate export options
-- ✓ Export contractors with full details (name, email, phone, region, priority, working hours, travel time)
-- ✓ Export fault types with Hebrew names, duration, SLA days, and creation date
-- ✓ Export settlements with all details (name, address, region, sub-region, coordinates, working hours, slots)
-- ✓ Added UTF-8 BOM support for proper Hebrew display in Excel
-- ✓ Proper Hebrew file names for all exports
+### Enhanced Data Management
+- ✓ Complete edit and delete functionality for contractors and fault types
+- ✓ Enhanced data export system with 3 separate export options
+- ✓ Export contractors with full details including contractor type and slot information
+- ✓ UTF-8 BOM support for proper Hebrew display in Excel
+- ✓ Intelligent column mapping for Hebrew and English Excel files
 
-### Google Maps Integration Fixes
-- ✓ Fixed Google Maps to read settings from system configuration instead of hardcoded values
-- ✓ Map center and zoom level now dynamically loaded from database settings
-- ✓ Updated GoogleMap component to accept mapCenter and zoomLevel props
-- ✓ Connected map-view to system settings for proper configuration
+### Smart Contractor Coordination Framework
+- ✓ **Regular Contractors**: Full-day availability with travel time optimization
+- ✓ **Nextcom Contractors**: Specialized for specific settlements with limited time slots
+- ✓ **Assignment Logic**: Foundation for intelligent contractor recommendations
+- ✓ **Settlement Matching**: Nextcom contractors linked to specific geographic areas
 
-### Fault Types Excel Upload & Management
-- ✓ Fixed Excel upload functionality - changed from apiRequest to direct fetch for better multipart form data handling
-- ✓ Added intelligent column name detection for Hebrew and English Excel files
-- ✓ Added user guidance for Excel file format requirements
-- ✓ Enhanced error logging and debugging for Excel processing
-- ✓ Successfully processed 5 fault types from uploaded Excel file
+### Google Maps Integration & UI Improvements
+- ✓ Fixed Google Maps to read settings from system configuration
+- ✓ Map center and zoom level dynamically loaded from database
+- ✓ Clean sub-region displays without "תת-אזור" prefix
+- ✓ Updated table headers and improved visual consistency
 
-### UI/UX Improvements  
-- ✓ Removed "תת-אזור" prefix from all sub-region displays
-- ✓ Clean sub-region names now show only color indicator with name
-- ✓ Updated table headers from "תת-אזור" to "אזור משני"
-- ✓ Applied text cleaning across map view, Google map legend, and color legend components
-
-### Database Cleanup
-- ✓ Removed old hardcoded sub-regions (חיפה, באר שבע, רמת גן) from database
-- Working hours default to 08:00-18:00, arrival days Sunday-Thursday as requested
+### Excel Processing & File Management
+- ✓ Contractors Excel upload with comprehensive template and documentation
+- ✓ Fault types Excel upload with intelligent column detection
+- ✓ Robust error handling and user guidance for file formats
+- ✓ Example files: `example-contractors-format.md`, `דוגמה-קבלנים.xlsx`
 
 ## System Architecture
 
