@@ -688,8 +688,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
 
           for (const row of sheetData as any[]) {
-            const settlementName = row['שם יישוב'] || row['יישוב'] || row['Settlement'] || '';
-            const regionName = row['אזור'] || row['Region'] || '';
+            const settlementName = row['שם יישוב'] || row['שם ישוב'] || row['יישוב'] || row['Settlement'] || '';
+            const regionName = row['אזור'] || row['איזור'] || row['Region'] || '';
             const days = row['ימים'] || row['Days'] || 'א-ה';
             
             // Extract working hours from any column that contains time format (HH:MM-HH:MM)
@@ -703,6 +703,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
             
             console.log(`Settlement: ${settlementName}, Region: ${regionName}, Hours: ${workingHours}`);
+            console.log('Available row keys:', Object.keys(row));
 
             if (!settlementName) continue;
             
