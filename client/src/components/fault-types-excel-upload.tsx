@@ -65,26 +65,59 @@ export default function FaultTypesExcelUpload({ onUploadComplete }: FaultTypesEx
   };
 
   return (
-    <div className="flex items-center space-x-4 p-4 border border-dashed border-gray-300 rounded-md bg-gray-50">
-      <Input
-        type="file"
-        accept=".xlsx, .xls"
-        onChange={handleFileChange}
-        className="file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
-      />
-      <Button
-        onClick={handleUpload}
-        disabled={!file || uploadMutation.isPending}
-        className="bg-blue-600 hover:bg-blue-700"
-      >
-        {uploadMutation.isPending ? 'מעלה...' : (
-          <>
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            העלאת אקסל
-          </>
-        )}
-      </Button>
-      {file && <span className="text-sm text-gray-700">{file.name}</span>}
+    <div className="space-y-4">
+      <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-green-400 transition-colors">
+        <div className="space-y-3">
+          <i className="fas fa-file-excel text-3xl text-green-600"></i>
+          <div>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">העלאת קובץ סוגי פקעות</h3>
+            <p className="text-sm text-gray-600 mb-4">
+              גרור קובץ Excel לכאן או לחץ לבחירת קובץ
+            </p>
+            <label htmlFor="fault-types-file-upload" className="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 cursor-pointer transition-colors">
+              <i className="fas fa-upload mr-2"></i>
+              בחר קובץ Excel
+            </label>
+            <input
+              id="fault-types-file-upload"
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+          <p className="text-xs text-gray-500">
+            פורמטים נתמכים: .xlsx, .xls
+          </p>
+          {file && (
+            <p className="text-sm text-blue-600 font-medium">
+              קובץ נבחר: {file.name}
+            </p>
+          )}
+        </div>
+      </div>
+      
+      {file && (
+        <div className="flex justify-center">
+          <Button
+            onClick={handleUpload}
+            disabled={uploadMutation.isPending}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            {uploadMutation.isPending ? (
+              <div className="flex items-center space-x-2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <span>מעלה...</span>
+              </div>
+            ) : (
+              <>
+                <FileSpreadsheet className="h-4 w-4 mr-2" />
+                העלה קובץ
+              </>
+            )}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
