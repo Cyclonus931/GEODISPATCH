@@ -7,6 +7,7 @@ import { z } from "zod";
 import { insertSettlementSchema, insertContractorSchema, insertFaultTypeSchema, insertAppointmentSchema, insertSystemSettingsSchema } from "@shared/schema";
 import * as XLSX from 'xlsx';
 import multer from 'multer';
+import fs from 'fs';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -616,27 +617,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Excel upload route for contractors
+  // Excel upload route for contractors - Advanced format with separate sheets
   app.post('/api/contractors/upload-excel', isAuthenticated, requireAdmin, upload.single('file'), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "לא נבחר קובץ" });
       }
 
-      const workbook = XLSX.readFile(req.file.path);
-      const sheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
-      if (jsonData.length === 0) {
+      // Parse Excel file
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      
+      if (workbook.SheetNames.length === 0) {
         return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
       }
 
       let processedCount = 0;
       const errors: string[] = [];
+      const contractors: any[] = [];
+      
+      // Find priorities sheet
+      const prioritiesSheet = workbook.SheetNames.find(name => 
+        name === 'עדיפויות' || name === 'priorities' || name.toLowerCase().includes('priority')
+      );
+      
+      if (!prioritiesSheet) {
+        return res.status(400).json({ message: "חסר גיליון עדיפויות. יש להוסיף גיליון בשם 'עדיפויות'" });
+      }
 
-      // Helper functions for mapping data
-      function mapPriority(priority: string): string {
+      // Parse priorities sheet
+      const prioritiesData = XLSX.utils.sheet_to_json(workbook.Sheets[prioritiesSheet]);
+      const prioritiesMap = new Map();
+      
+      for (const row of prioritiesData as any[]) {
+        const contractorName = row['שם קבלן'] || row['Name'] || row['Contractor Name'] || '';
+        if (contractorName) {
+          prioritiesMap.set(contractorName, {
+            email: row['דוא"ל'] || row['Email'] || '',
+            phone: row['טלפון'] || row['Phone'] || '',
+            northPriority: mapPriority(row['צפון'] || row['North'] || 'רגילה'),
+            centerPriority: mapPriority(row['מרכז'] || row['Center'] || 'רגילה'),
+            southPriority: mapPriority(row['דרום'] || row['South'] || 'רגילה')
+          });
+        }
+      }
+
+      // Helper functions
+      const mapPriority = (priority: string): string => {
         const priorityMap: { [key: string]: string } = {
           'נמוכה': 'low',
           'רגילה': 'normal', 
@@ -646,75 +672,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
           'high': 'high'
         };
         return priorityMap[priority] || 'normal';
-      }
+      };
 
-      function mapContractorType(type: string): string {
-        const typeMap: { [key: string]: string } = {
-          'רגיל': 'regular',
-          'נקסטקום': 'nextcom',
-          'regular': 'regular',
-          'nextcom': 'nextcom'
+      const mapRegion = (regionName: string): string => {
+        const regionMap: { [key: string]: string } = {
+          'צפון': 'region-north',
+          'מרכז': 'region-center',
+          'דרום': 'region-south',
+          'North': 'region-north',
+          'Center': 'region-center',
+          'South': 'region-south'
         };
-        return typeMap[type] || 'regular';
-      }
+        return regionMap[regionName] || 'region-center';
+      };
 
-      for (const row of jsonData as any[]) {
+      // Process each contractor sheet (excluding priorities sheet)
+      for (const sheetName of workbook.SheetNames) {
+        if (sheetName === prioritiesSheet) continue;
+        
         try {
-          // Column mapping with Hebrew and English support
-          const contractorData: any = {
-            name: row['שם קבלן'] || row['שם'] || row['Name'] || row['Contractor Name'] || '',
-            email: row['דוא"ל'] || row['Email'] || row['email'] || '',
-            phone: row['טלפון'] || row['Phone'] || row['phone'] || '',
-            priority: mapPriority(row['עדיפות'] || row['Priority'] || 'רגילה'),
-            contractorType: mapContractorType(row['סוג קבלן'] || row['Contractor Type'] || 'רגיל'),
-            workingHours: row['שעות עבודה'] || row['Working Hours'] || '08:00-18:00',
-            maxTravelMinutes: parseInt(row['זמן נסיעה מקסימלי'] || row['Max Travel'] || '40') || 40,
-            slotDuration: parseInt(row['משך סלוט'] || row['Slot Duration'] || '120') || 120,
-            slotsPerWeek: parseInt(row['סלוטים בשבוע'] || row['Slots Per Week'] || '2') || 2,
-          };
-
-          // Handle available settlements for Nextcom contractors
-          const settlementsStr = row['יישובים זמינים'] || row['Available Settlements'] || '';
-          if (settlementsStr && contractorData.contractorType === 'nextcom') {
-            contractorData.availableSettlements = settlementsStr
-              .split(';')
-              .map((s: string) => s.trim())
-              .filter(Boolean);
-          } else {
-            contractorData.availableSettlements = [];
-          }
-
-          // Find region by Hebrew name
-          const regionName = row['אזור'] || row['Region'] || '';
-          const regions = await storage.getAllRegions();
-          const region = regions.find(r => r.nameHebrew === regionName || r.name === regionName);
-          if (region) {
-            contractorData.regionId = region.id;
-          }
-
-          // Validate required fields
-          if (!contractorData.name || !contractorData.email) {
-            errors.push(`שורה ${processedCount + 1}: חסרים פרטים חובה (שם/דוא"ל)`);
+          const worksheet = workbook.Sheets[sheetName];
+          const sheetData = XLSX.utils.sheet_to_json(worksheet);
+          
+          if (sheetData.length === 0) continue;
+          
+          const contractorName = sheetName.trim();
+          const contractorPriorities = prioritiesMap.get(contractorName);
+          
+          if (!contractorPriorities) {
+            errors.push(`קבלן "${contractorName}": לא נמצא בגיליון עדיפויות`);
             continue;
           }
+          
+          // Build regional working hours from settlements data
+          const regionalHours: { [key: string]: string } = {};
+          const settlementsByRegion: { [key: string]: string[] } = {
+            'region-north': [],
+            'region-center': [],
+            'region-south': []
+          };
 
-          await storage.createContractor(contractorData);
-          processedCount++;
+          for (const row of sheetData as any[]) {
+            const settlementName = row['שם יישוב'] || row['יישוב'] || row['Settlement'] || '';
+            const regionName = row['אזור'] || row['Region'] || '';
+            const days = row['ימים'] || row['Days'] || 'א-ה';
+            const northHours = row['שעות צפון'] || row['North Hours'] || '';
+            const centerHours = row['שעות מרכז'] || row['Center Hours'] || '';
+            const southHours = row['שעות דרום'] || row['South Hours'] || '';
 
-          // Small delay to prevent overwhelming the database
-          await new Promise(resolve => setTimeout(resolve, 50));
+            if (!settlementName || !regionName) continue;
+            
+            const regionId = mapRegion(regionName);
+            
+            // Add settlement to region
+            if (settlementsByRegion[regionId] && !settlementsByRegion[regionId].includes(settlementName)) {
+              settlementsByRegion[regionId].push(settlementName);
+            }
+            
+            // Set working hours for each region
+            if (northHours && !regionalHours['region-north']) {
+              regionalHours['region-north'] = northHours;
+            }
+            if (centerHours && !regionalHours['region-center']) {
+              regionalHours['region-center'] = centerHours;
+            }
+            if (southHours && !regionalHours['region-south']) {
+              regionalHours['region-south'] = southHours;
+            }
+          }
 
+          // Create contractor for each region they work in
+          for (const [regionId, hours] of Object.entries(regionalHours)) {
+            if (!hours) continue;
+            
+            const priority = regionId === 'region-north' ? contractorPriorities.northPriority :
+                           regionId === 'region-center' ? contractorPriorities.centerPriority :
+                           contractorPriorities.southPriority;
+
+            const regionName = regionId.replace('region-', '');
+            const contractorData = {
+              name: `${contractorName} - ${regionName}`,
+              email: contractorPriorities.email,
+              phone: contractorPriorities.phone,
+              regionId: regionId,
+              priority: priority,
+              workingHours: hours,
+              maxTravelMinutes: 40,
+              contractorType: 'regular',
+              availableSettlements: settlementsByRegion[regionId] || [],
+              slotDuration: 120,
+              slotsPerWeek: 2
+            };
+
+            await storage.createContractor(contractorData);
+            processedCount++;
+            
+            // Small delay to prevent overwhelming the database
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          
         } catch (error) {
-          const contractorName = (row as any)['שם קבלן'] || (row as any)['שם'] || 'שורה ' + (processedCount + 1);
-          errors.push(`${contractorName}: שגיאה`);
+          errors.push(`גיליון "${sheetName}": שגיאה בעיבוד`);
+          console.error(`Error processing sheet ${sheetName}:`, error);
         }
       }
 
       // Log activity
-      await storage.logActivity(req.user.id, 'BULK_UPLOAD_CONTRACTORS', 'contractors', `${processedCount} uploaded`);
-
-      // Clean up uploaded file
-      fs.unlinkSync(req.file.path);
+      await storage.logActivity(req.user.id, 'BULK_UPLOAD_CONTRACTORS_ADVANCED', 'contractors', `${processedCount} uploaded`);
 
       res.json({
         success: true,
