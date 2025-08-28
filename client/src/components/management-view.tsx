@@ -55,6 +55,7 @@ export default function ManagementView() {
   const [showContractorDialog, setShowContractorDialog] = useState(false);
   const [showFaultTypeDialog, setShowFaultTypeDialog] = useState(false);
   const [editingFaultType, setEditingFaultType] = useState<any>(null);
+  const [editingContractor, setEditingContractor] = useState<any>(null);
 
   // Only allow admin access
   if (user?.role !== 'admin') {
@@ -92,7 +93,9 @@ export default function ManagementView() {
 
   const createContractorMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await apiRequest('POST', '/api/contractors', data);
+      const url = editingContractor ? `/api/contractors/${editingContractor.id}` : '/api/contractors';
+      const method = editingContractor ? 'PUT' : 'POST';
+      const response = await apiRequest(method, url, data);
       return response.json();
     },
     onSuccess: () => {
@@ -107,14 +110,15 @@ export default function ManagementView() {
         workingHours: '08:00-17:00',
         maxTravelMinutes: 40,
       });
+      setEditingContractor(null);
       toast({
-        title: "קבלן נוסף בהצלחה",
-        description: "הקבלן החדש נוסף למערכת",
+        title: "הצלחה",
+        description: editingContractor ? "קבלן עודכן בהצלחה" : "קבלן נוסף בהצלחה",
       });
     },
     onError: (error) => {
       toast({
-        title: "שגיאה בהוספת קבלן",
+        title: "שגיאה",
         description: error.message,
         variant: "destructive",
       });
@@ -206,6 +210,34 @@ export default function ManagementView() {
     deleteFaultTypeMutation.mutate(id);
   };
 
+  const handleEditContractor = (contractor: any) => {
+    setEditingContractor(contractor);
+    setContractorForm({
+      name: contractor.name || '',
+      email: contractor.email || '',
+      phone: contractor.phone || '',
+      regionId: contractor.regionId || '',
+      priority: contractor.priority || 'normal',
+      workingHours: contractor.workingHours || '08:00-17:00',
+      maxTravelMinutes: contractor.maxTravelMinutes || 40,
+    });
+    setShowContractorDialog(true);
+  };
+
+  const handleCloseContractorDialog = () => {
+    setShowContractorDialog(false);
+    setEditingContractor(null);
+    setContractorForm({
+      name: '',
+      email: '',
+      phone: '',
+      regionId: '',
+      priority: 'normal',
+      workingHours: '08:00-17:00',
+      maxTravelMinutes: 40,
+    });
+  };
+
 
   const systemSettingsMutation = useMutation({
     mutationFn: async (settings: any) => {
@@ -286,7 +318,7 @@ export default function ManagementView() {
               <i className="fas fa-users text-blue-600 mr-2"></i>
               ניהול קבלנים
             </CardTitle>
-            <Dialog open={showContractorDialog} onOpenChange={setShowContractorDialog}>
+            <Dialog open={showContractorDialog} onOpenChange={handleCloseContractorDialog}>
               <DialogTrigger asChild>
                 <Button className="bg-blue-600 hover:bg-blue-700" data-testid="button-add-contractor">
                   <i className="fas fa-plus mr-2"></i>
@@ -295,7 +327,7 @@ export default function ManagementView() {
               </DialogTrigger>
               <DialogContent dir="rtl">
                 <DialogHeader>
-                  <DialogTitle>הוספת קבלן חדש</DialogTitle>
+                  <DialogTitle>{editingContractor ? 'עריכת קבלן' : 'הוספת קבלן חדש'}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div>
@@ -363,7 +395,7 @@ export default function ManagementView() {
                     className="w-full"
                     data-testid="button-submit-contractor"
                   >
-                    {createContractorMutation.isPending ? 'שומר...' : 'שמור קבלן'}
+                    {createContractorMutation.isPending ? 'שומר...' : (editingContractor ? 'עדכן קבלן' : 'שמור קבלן')}
                   </Button>
                 </div>
               </DialogContent>
@@ -407,6 +439,7 @@ export default function ManagementView() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        onClick={() => handleEditContractor(contractor)}
                         data-testid={`button-edit-contractor-${contractor.id}`}
                       >
                         <i className="fas fa-edit text-orange-600"></i>
