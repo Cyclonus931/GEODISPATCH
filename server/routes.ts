@@ -635,36 +635,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const errors: string[] = [];
       const contractors: any[] = [];
       
-      // Find priorities sheet
-      const prioritiesSheet = workbook.SheetNames.find(name => 
-        name === 'עדיפויות' || name === 'priorities' || name.toLowerCase().includes('priority')
+      // Find contractor details sheet
+      const detailsSheet = workbook.SheetNames.find(name => 
+        name === 'פרטי קבלנים' || 
+        name === 'עדיפויות' || 
+        name === 'priorities' || 
+        name.toLowerCase().includes('priority') ||
+        name.toLowerCase().includes('details')
       );
       
-      if (!prioritiesSheet) {
-        return res.status(400).json({ message: "חסר גיליון עדיפויות. יש להוסיף גיליון בשם 'עדיפויות'" });
+      if (!detailsSheet) {
+        return res.status(400).json({ message: "חסר גיליון 'פרטי קבלנים'. יש להוסיף גיליון בשם 'פרטי קבלנים'" });
       }
 
-      // Parse priorities sheet
-      const prioritiesData = XLSX.utils.sheet_to_json(workbook.Sheets[prioritiesSheet]);
-      const prioritiesMap = new Map();
-      
-      for (const row of prioritiesData as any[]) {
-        const contractorName = row['שם קבלן'] || row['Name'] || row['Contractor Name'] || '';
-        if (contractorName) {
-          const northPriority = row['צפון'] || row['North'] || 'רגילה';
-          const centerPriority = row['מרכז'] || row['Center'] || 'רגילה';
-          const southPriority = row['דרום'] || row['South'] || 'רגילה';
-          
-          prioritiesMap.set(contractorName, {
-            email: row['דוא"ל'] || row['Email'] || '',
-            phone: row['טלפון'] || row['Phone'] || '',
-            northPriority: mapPriority(northPriority),
-            centerPriority: mapPriority(centerPriority),
-            southPriority: mapPriority(southPriority)
-          });
-        }
-      }
-
+      // Parse contractor details sheet
+      const detailsData = XLSX.utils.sheet_to_json(workbook.Sheets[detailsSheet]);
       // Helper functions
       const mapPriority = (priority: string): string => {
         const priorityMap: { [key: string]: string } = {
@@ -678,6 +663,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return priorityMap[priority] || 'normal';
       };
 
+      const contractorDetailsMap = new Map();
+      
+      for (const row of detailsData as any[]) {
+        const contractorName = row['שם קבלן'] || row['Name'] || row['Contractor Name'] || '';
+        if (contractorName) {
+          // All fields are optional - use defaults if not provided
+          const northPriority = row['צפון'] || row['North'] || 'רגילה';
+          const centerPriority = row['מרכז'] || row['Center'] || 'רגילה';  
+          const southPriority = row['דרום'] || row['South'] || 'רגילה';
+          
+          contractorDetailsMap.set(contractorName, {
+            email: row['דוא"ל'] || row['Email'] || '',  // Optional
+            phone: row['טלפון'] || row['Phone'] || '',  // Optional
+            northPriority: mapPriority(northPriority),
+            centerPriority: mapPriority(centerPriority),
+            southPriority: mapPriority(southPriority)
+          });
+        }
+      }
+
       const mapRegion = (regionName: string): string => {
         const regionMap: { [key: string]: string } = {
           'צפון': 'region-north',
@@ -690,9 +695,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return regionMap[regionName] || 'region-center';
       };
 
-      // Process each contractor sheet (excluding priorities sheet)
+      // Process each contractor sheet (excluding details sheet)
       for (const sheetName of workbook.SheetNames) {
-        if (sheetName === prioritiesSheet) continue;
+        if (sheetName === detailsSheet) continue;
         
         try {
           const worksheet = workbook.Sheets[sheetName];
@@ -701,12 +706,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (sheetData.length === 0) continue;
           
           const contractorName = sheetName.trim();
-          const contractorPriorities = prioritiesMap.get(contractorName);
+          const contractorDetails = contractorDetailsMap.get(contractorName);
           
-          if (!contractorPriorities) {
-            errors.push(`קבלן "${contractorName}": לא נמצא בגיליון עדיפויות`);
-            continue;
-          }
+          // If contractor not found in details sheet, create with defaults
+          const details = contractorDetails || {
+            email: '',
+            phone: '',
+            northPriority: 'normal',
+            centerPriority: 'normal', 
+            southPriority: 'normal'
+          };
           
           // Build regional working hours from settlements data
           const regionalHours: { [key: string]: string } = {};
@@ -750,15 +759,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           for (const [regionId, hours] of Object.entries(regionalHours)) {
             if (!hours) continue;
             
-            const priority = regionId === 'region-north' ? contractorPriorities.northPriority :
-                           regionId === 'region-center' ? contractorPriorities.centerPriority :
-                           contractorPriorities.southPriority;
+            const priority = regionId === 'region-north' ? details.northPriority :
+                           regionId === 'region-center' ? details.centerPriority :
+                           details.southPriority;
 
             const regionName = regionId.replace('region-', '');
             const contractorData = {
               name: `${contractorName} - ${regionName}`,
-              email: contractorPriorities.email,
-              phone: contractorPriorities.phone,
+              email: details.email,
+              phone: details.phone,
               regionId: regionId,
               priority: priority,
               workingHours: hours,
