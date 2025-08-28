@@ -601,20 +601,10 @@ export default function ManagementView() {
           <div className="mb-6">
             <h3 className="text-lg font-medium mb-3">העלאת קובץ Excel - קבלנים</h3>
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-              <h4 className="text-sm font-medium text-blue-800 mb-2">מבנה קובץ פשוט:</h4>
-              <div className="text-xs text-blue-700 space-y-2">
-                <div>
-                  <p className="font-semibold">🔸 גיליון לכל קבלן:</p>
-                  <p className="mr-3">עמודות: שם יישוב, אזור + שעות עבודה בתאים נפרדים (כמו 08:00-14:00)</p>
-                </div>
-                <div>
-                  <p className="font-semibold">🔸 פרטי קבלן:</p>
-                  <p className="mr-3 text-green-700">שם, טלפון, מייל ועדיפויות ניתן לערוך ידנית בתוך היישום!</p>
-                </div>
-                <div>
-                  <p className="font-semibold">🔸 חשוב:</p>
-                  <p className="mr-3 text-red-700">השעות בפורמט HH:MM-HH:MM בתאים הנפרדים</p>
-                </div>
+              <h4 className="text-sm font-medium text-blue-800 mb-2">פורמט קובץ נדרש:</h4>
+              <div className="text-xs text-blue-700 space-y-1">
+                <p>עמודות נדרשות: <strong>שם קבלן</strong>, <strong>אזור</strong>, <strong>שעות עבודה</strong>, <strong>ימי עבודה</strong></p>
+                <p>דוגמה: אייל | דרום | 08:00-18:00 | א,ב,ג,ד,ה</p>
               </div>
             </div>
             <ContractorsExcelUpload onUploadComplete={() => queryClient.invalidateQueries({ queryKey: ['/api/contractors'] })} />
