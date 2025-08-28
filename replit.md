@@ -19,6 +19,9 @@ Preferred communication style: Simple, everyday language.
 - ✓ **Nextcom North Example**: Correctly parsed as working only Monday/Thursday 12:00-14:00 from Excel
 - ✓ **Enhanced Excel Processing**: System now reads specific day columns (א,ב,ג,ד,ה) to determine actual working days
 - ✓ **Priority Integration**: Coordination calculations will use priority settings from contractor edit forms
+- ✓ **Contractor Persistence**: Excel uploads no longer delete existing contractors, preventing data loss
+- ✓ **Duplicate Prevention**: Added checks to prevent duplicate contractor creation during Excel imports
+- ✓ **UI Cleanup**: Completely removed priority matrix tab and component from management interface
 
 ## Recent Changes (August 28, 2025)
 
