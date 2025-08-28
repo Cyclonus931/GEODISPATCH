@@ -36,6 +36,10 @@ export default function ManagementView() {
     priority: 'normal',
     workingHours: '08:00-17:00',
     maxTravelMinutes: 40,
+    contractorType: 'regular',
+    availableSettlements: [] as string[],
+    slotDuration: 120,
+    slotsPerWeek: 2,
   });
 
   const [faultTypeForm, setFaultTypeForm] = useState({
@@ -220,6 +224,10 @@ export default function ManagementView() {
       priority: contractor.priority || 'normal',
       workingHours: contractor.workingHours || '08:00-17:00',
       maxTravelMinutes: contractor.maxTravelMinutes || 40,
+      contractorType: contractor.contractorType || 'regular',
+      availableSettlements: contractor.availableSettlements || [],
+      slotDuration: contractor.slotDuration || 120,
+      slotsPerWeek: contractor.slotsPerWeek || 2,
     });
     setShowContractorDialog(true);
   };
@@ -235,6 +243,10 @@ export default function ManagementView() {
       priority: 'normal',
       workingHours: '08:00-17:00',
       maxTravelMinutes: 40,
+      contractorType: 'regular',
+      availableSettlements: [],
+      slotDuration: 120,
+      slotsPerWeek: 2,
     });
   };
 
@@ -435,6 +447,76 @@ export default function ManagementView() {
                       </SelectContent>
                     </Select>
                   </div>
+                  
+                  <div>
+                    <Label htmlFor="contractor-type">סוג קבלן</Label>
+                    <Select value={contractorForm.contractorType} onValueChange={(value) => setContractorForm(prev => ({ ...prev, contractorType: value }))}>
+                      <SelectTrigger data-testid="select-contractor-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="regular">קבלן רגיל</SelectItem>
+                        <SelectItem value="nextcom">נקסטקום</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {contractorForm.contractorType === 'regular' && (
+                    <>
+                      <div>
+                        <Label htmlFor="working-hours">שעות עבודה</Label>
+                        <Input
+                          id="working-hours"
+                          value={contractorForm.workingHours}
+                          onChange={(e) => setContractorForm(prev => ({ ...prev, workingHours: e.target.value }))}
+                          placeholder="08:00-18:00"
+                          data-testid="input-working-hours"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="max-travel">זמן נסיעה מקסימלי (דקות)</Label>
+                        <Input
+                          id="max-travel"
+                          type="number"
+                          value={contractorForm.maxTravelMinutes}
+                          onChange={(e) => setContractorForm(prev => ({ ...prev, maxTravelMinutes: parseInt(e.target.value) }))}
+                          placeholder="40"
+                          data-testid="input-max-travel"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {contractorForm.contractorType === 'nextcom' && (
+                    <>
+                      <div>
+                        <Label htmlFor="slot-duration">משך סלוט (דקות)</Label>
+                        <Select value={contractorForm.slotDuration.toString()} onValueChange={(value) => setContractorForm(prev => ({ ...prev, slotDuration: parseInt(value) }))}>
+                          <SelectTrigger data-testid="select-slot-duration">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="120">2 שעות</SelectItem>
+                            <SelectItem value="180">3 שעות</SelectItem>
+                            <SelectItem value="240">4 שעות</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="slots-per-week">מספר סלוטים בשבוע</Label>
+                        <Input
+                          id="slots-per-week"
+                          type="number"
+                          value={contractorForm.slotsPerWeek}
+                          onChange={(e) => setContractorForm(prev => ({ ...prev, slotsPerWeek: parseInt(e.target.value) }))}
+                          placeholder="2"
+                          min="1"
+                          max="7"
+                          data-testid="input-slots-per-week"
+                        />
+                      </div>
+                    </>
+                  )}
                   <Button
                     onClick={() => createContractorMutation.mutate(contractorForm)}
                     disabled={createContractorMutation.isPending}

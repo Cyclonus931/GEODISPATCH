@@ -104,6 +104,10 @@ export const contractors = pgTable("contractors", {
   maxTravelMinutes: integer("max_travel_minutes").default(40),
   isActive: boolean("is_active").default(true),
   rating: real("rating").default(5.0),
+  contractorType: varchar("contractor_type", { length: 20 }).default("regular"), // "regular" או "nextcom"
+  availableSettlements: text("available_settlements").array(), // רשימת יישובים זמינים לנקסטקום
+  slotDuration: integer("slot_duration"), // משך סלוט בדקות לנקסטקום
+  slotsPerWeek: integer("slots_per_week"), // כמות סלוטים בשבוע לנקסטקום
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
