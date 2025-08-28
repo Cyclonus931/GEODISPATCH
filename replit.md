@@ -12,6 +12,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (August 28, 2025)
 
+### Accurate Working Days Detection & Priority Management Restructure
+- ✓ **Intelligent Day Detection**: Fixed Excel parsing to accurately read working days per contractor
+- ✓ **Removed Priority Matrix**: All contractor priorities now managed within contractor editing interface
+- ✓ **Working Days Column**: Added database field to store specific working days (e.g., "ב,ה" for Monday/Thursday only)
+- ✓ **Nextcom North Example**: Correctly parsed as working only Monday/Thursday 12:00-14:00 from Excel
+- ✓ **Enhanced Excel Processing**: System now reads specific day columns (א,ב,ג,ד,ה) to determine actual working days
+- ✓ **Priority Integration**: Coordination calculations will use priority settings from contractor edit forms
+
+## Recent Changes (August 28, 2025)
+
 ### Advanced Contractor Management System
 - ✓ **Dual Contractor Types**: Regular contractors (08:00-18:00) vs. Nextcom contractors (limited slots)
 - ✓ **Dynamic Form**: Contractor form adapts to show relevant fields based on type selection

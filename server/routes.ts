@@ -679,8 +679,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             southPriority: 'normal'
           };
           
-          // Build regional working hours from settlements data
-          const regionalHours: { [key: string]: string } = {};
+          // Build regional working hours and days from settlements data
+          const regionalInfo: { [key: string]: { hours: string; days: string[] } } = {};
           const settlementsByRegion: { [key: string]: string[] } = {
             'region-north': [],
             'region-center': [],
@@ -690,20 +690,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           for (const row of sheetData as any[]) {
             const settlementName = row['שם יישוב'] || row['שם ישוב'] || row['יישוב'] || row['Settlement'] || '';
             const regionName = row['אזור'] || row['איזור'] || row['Region'] || '';
-            const days = row['ימים'] || row['Days'] || 'א-ה';
             
-            // Extract working hours from any column that contains time format (HH:MM-HH:MM)
+            // Check which days have working hours (not empty)
+            const dayColumns = ['א', 'ב', 'ג', 'ד', 'ה'];
+            const workingDays: string[] = [];
             let workingHours = '';
-            for (const key of Object.keys(row)) {
-              const value = row[key];
-              if (typeof value === 'string' && value.match(/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/)) {
-                workingHours = value;
-                break;
+            
+            for (const day of dayColumns) {
+              const dayValue = row[day];
+              if (dayValue && typeof dayValue === 'string' && dayValue.match(/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/)) {
+                workingDays.push(day);
+                if (!workingHours) {
+                  workingHours = dayValue; // Take the first valid time format found
+                }
               }
             }
             
-            console.log(`Settlement: ${settlementName}, Region: ${regionName}, Hours: ${workingHours}`);
-            console.log('Available row keys:', Object.keys(row));
+            console.log(`Settlement: ${settlementName}, Region: ${regionName}, Hours: ${workingHours}, Days: ${workingDays.join(',')}`);
 
             if (!settlementName) continue;
             
@@ -714,15 +717,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
               settlementsByRegion[regionId].push(settlementName);
             }
             
-            // Set working hours for the region if found in this row
-            if (workingHours && !regionalHours[regionId]) {
-              regionalHours[regionId] = workingHours;
+            // Set working hours and days for the region if found in this row
+            if (workingHours && !regionalInfo[regionId]) {
+              regionalInfo[regionId] = {
+                hours: workingHours,
+                days: workingDays
+              };
             }
           }
 
           // Create contractor for each region they work in
-          for (const [regionId, hours] of Object.entries(regionalHours)) {
-            if (!hours) continue;
+          for (const [regionId, info] of Object.entries(regionalInfo)) {
+            if (!info || !info.hours) continue;
             
             const priority = regionId === 'region-north' ? details.northPriority :
                            regionId === 'region-center' ? details.centerPriority :
@@ -735,7 +741,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               phone: details.phone,
               regionId: regionId,
               priority: priority,
-              workingHours: hours,
+              workingHours: info.hours,
+              workingDays: info.days.join(','), // Store working days
               faultTypes: [],
               contractorType: 'regular',
               availableSettlements: settlementsByRegion[regionId] || [],

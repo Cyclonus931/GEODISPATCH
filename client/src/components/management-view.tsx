@@ -22,7 +22,7 @@ import { Contractor, FaultType, Region } from "@shared/schema";
 import SettlementsManagement from "@/components/settlements-management";
 import FaultTypesExcelUpload from "@/components/fault-types-excel-upload";
 import ContractorsExcelUpload from "@/components/contractors-excel-upload";
-import ContractorPriorityMatrix from "@/components/contractor-priority-matrix";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -965,7 +965,28 @@ export default function ManagementView() {
         </TabsContent>
 
         <TabsContent value="priorities" className="mt-6">
-          <ContractorPriorityMatrix />
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center text-xl">
+                <i className="fas fa-star text-orange-600 mr-2"></i>
+                עדיפויות קבלנים
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+                <i className="fas fa-info-circle text-blue-600 text-2xl mb-2"></i>
+                <h3 className="text-lg font-semibold text-blue-800 mb-2">
+                  עדיפויות קבלנים מנוהלות במסך העריכה
+                </h3>
+                <p className="text-blue-700 mb-4">
+                  לביצוע שינוי בעדיפות קבלן, יש ללחוץ על "ערוך" בכרטיס הקבלן בטאב "קבלנים"
+                </p>
+                <p className="text-sm text-blue-600">
+                  העדיפויות משמשות לחישוב ההצעות האוטומטיות לתיאום ביקורי שירות
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
