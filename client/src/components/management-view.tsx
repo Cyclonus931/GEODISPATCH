@@ -569,28 +569,22 @@ export default function ManagementView() {
         <CardContent>
           {/* Excel Upload for Contractors */}
           <div className="mb-6">
-            <h3 className="text-lg font-medium mb-3">העלאת קובץ Excel - קבלנים (פורמט מתקדם)</h3>
+            <h3 className="text-lg font-medium mb-3">העלאת קובץ Excel - קבלנים</h3>
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-              <h4 className="text-sm font-medium text-blue-800 mb-2">מבנה קובץ נדרש:</h4>
+              <h4 className="text-sm font-medium text-blue-800 mb-2">מבנה קובץ פשוט:</h4>
               <div className="text-xs text-blue-700 space-y-2">
                 <div>
                   <p className="font-semibold">🔸 גיליון לכל קבלן:</p>
-                  <p className="mr-3">עמודות: שם יישוב, אזור, ימים + שעות עבודה בתאים נפרדים (כמו 08:00-14:00)</p>
+                  <p className="mr-3">עמודות: שם יישוב, אזור + שעות עבודה בתאים נפרדים (כמו 08:00-14:00)</p>
                 </div>
                 <div>
-                  <p className="font-semibold">🔸 גיליון "פרטי קבלנים" (מומלץ):</p>
-                  <p className="mr-3">עמודות: שם קבלן, צפון, מרכז, דרום (עדיפויות), דוא"ל, טלפון</p>
-                  <p className="mr-3 text-sm text-gray-600">כל הפרטים אופציונליים מלבד שם הקבלן</p>
+                  <p className="font-semibold">🔸 פרטי קבלן:</p>
+                  <p className="mr-3 text-green-700">שם, טלפון, מייל ועדיפויות ניתן לערוך ידנית בתוך היישום!</p>
                 </div>
                 <div>
                   <p className="font-semibold">🔸 חשוב:</p>
-                  <p className="mr-3 text-red-700">השעות צריכות להיות בפורמט HH:MM-HH:MM בתאים הנפרדים, לא בעמודות קבועות!</p>
+                  <p className="mr-3 text-red-700">השעות בפורמט HH:MM-HH:MM בתאים הנפרדים</p>
                 </div>
-                <div>
-                  <p className="font-semibold">🔸 דוגמה:</p>
-                  <p className="mr-3">גיליון "דרום" + שורה בעדיפויות: דרום, נמוכה, רגילה, גבוהה, email, phone</p>
-                </div>
-                <p className="text-green-700 font-medium">קובץ דוגמה: דוגמה-קבלנים-מתקדם.xlsx</p>
               </div>
             </div>
             <ContractorsExcelUpload onUploadComplete={() => queryClient.invalidateQueries({ queryKey: ['/api/contractors'] })} />

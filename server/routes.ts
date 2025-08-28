@@ -637,57 +637,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const errors: string[] = [];
       const contractors: any[] = [];
       
-      // Find contractor details sheet
-      const detailsSheet = workbook.SheetNames.find(name => 
-        name === 'פרטי קבלנים' || 
-        name === 'עדיפויות' || 
-        name === 'priorities' || 
-        name.toLowerCase().includes('priority') ||
-        name.toLowerCase().includes('details')
-      );
-      
-      if (!detailsSheet) {
-        console.log("Details sheet not found. Available sheets:", workbook.SheetNames);
-        // Don't require details sheet - create contractors anyway
-        console.log("Proceeding without details sheet - will use defaults");
-      } else {
-        console.log("Details sheet found:", detailsSheet);
-      }
-
-      // Parse contractor details sheet (if exists)
-      const detailsData = detailsSheet ? XLSX.utils.sheet_to_json(workbook.Sheets[detailsSheet]) : [];
-      // Helper functions
-      const mapPriority = (priority: string): string => {
-        const priorityMap: { [key: string]: string } = {
-          'נמוכה': 'low',
-          'רגילה': 'normal', 
-          'גבוהה': 'high',
-          'low': 'low',
-          'normal': 'normal',
-          'high': 'high'
-        };
-        return priorityMap[priority] || 'normal';
-      };
-
-      const contractorDetailsMap = new Map();
-      
-      for (const row of detailsData as any[]) {
-        const contractorName = row['שם קבלן'] || row['Name'] || row['Contractor Name'] || '';
-        if (contractorName) {
-          // All fields are optional - use defaults if not provided
-          const northPriority = row['צפון'] || row['North'] || 'רגילה';
-          const centerPriority = row['מרכז'] || row['Center'] || 'רגילה';  
-          const southPriority = row['דרום'] || row['South'] || 'רגילה';
-          
-          contractorDetailsMap.set(contractorName, {
-            email: row['דוא"ל'] || row['Email'] || '',  // Optional
-            phone: row['טלפון'] || row['Phone'] || '',  // Optional
-            northPriority: mapPriority(northPriority),
-            centerPriority: mapPriority(centerPriority),
-            southPriority: mapPriority(southPriority)
-          });
-        }
-      }
+      // No need for details sheet - everything will be editable in the app
+      console.log("Processing contractors with default settings - details can be edited in app");
 
       const mapRegion = (regionName: string): string => {
         const regionMap: { [key: string]: string } = {
@@ -701,9 +652,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return regionMap[regionName] || 'region-center';
       };
 
-      // Process each contractor sheet (excluding details sheet)
+      // Process each contractor sheet
       for (const sheetName of workbook.SheetNames) {
-        if (sheetName === detailsSheet) continue;
         
         console.log(`Processing contractor sheet: ${sheetName}`);
         
@@ -719,10 +669,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (sheetData.length === 0) continue;
           
           const contractorName = sheetName.trim();
-          const contractorDetails = contractorDetailsMap.get(contractorName);
           
-          // If contractor not found in details sheet, create with defaults
-          const details = contractorDetails || {
+          // Use default details - everything will be editable in the app
+          const details = {
             email: '',
             phone: '',
             northPriority: 'normal',
@@ -752,6 +701,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 break;
               }
             }
+            
+            console.log(`Settlement: ${settlementName}, Region: ${regionName}, Hours: ${workingHours}`);
 
             if (!settlementName) continue;
             
@@ -791,6 +742,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               slotsPerWeek: 2
             };
 
+            console.log(`Creating contractor:`, contractorData);
             await storage.createContractor(contractorData);
             processedCount++;
             
