@@ -381,9 +381,13 @@ export default function ManagementView() {
               <i className="fas fa-users text-blue-600 mr-2"></i>
               ניהול קבלנים
             </CardTitle>
-            <Dialog open={showContractorDialog} onOpenChange={handleCloseContractorDialog}>
+            <Dialog open={showContractorDialog} onOpenChange={setShowContractorDialog}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700" data-testid="button-add-contractor">
+                <Button 
+                  className="bg-blue-600 hover:bg-blue-700" 
+                  data-testid="button-add-contractor"
+                  onClick={() => setShowContractorDialog(true)}
+                >
                   <i className="fas fa-plus mr-2"></i>
                   הוסף קבלן
                 </Button>
@@ -635,9 +639,13 @@ export default function ManagementView() {
               <i className="fas fa-tools text-green-600 mr-2"></i>
               ניהול סוגי פק"עות
             </CardTitle>
-            <Dialog open={showFaultTypeDialog} onOpenChange={handleCloseFaultTypeDialog}>
+            <Dialog open={showFaultTypeDialog} onOpenChange={setShowFaultTypeDialog}>
               <DialogTrigger asChild>
-                <Button className="bg-green-600 hover:bg-green-700" data-testid="button-add-fault-type">
+                <Button 
+                  className="bg-green-600 hover:bg-green-700" 
+                  data-testid="button-add-fault-type"
+                  onClick={() => setShowFaultTypeDialog(true)}
+                >
                   <i className="fas fa-plus mr-2"></i>
                   הוסף סוג פק"ע
                 </Button>
