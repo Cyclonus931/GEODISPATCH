@@ -80,6 +80,7 @@ export default function ManagementView() {
   });
 
   const [isSearchingCoordinates, setIsSearchingCoordinates] = useState(false);
+  const [settlementSearchTerm, setSettlementSearchTerm] = useState('');
 
   // Only allow admin access
   if (user?.role !== 'admin') {
@@ -314,6 +315,10 @@ export default function ManagementView() {
       const url = editingSettlement ? `/api/settlements/${editingSettlement.id}` : '/api/settlements';
       const method = editingSettlement ? 'PUT' : 'POST';
       const response = await apiRequest(method, url, data);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'שגיאה בשמירת יישוב');
+      }
       return response.json();
     },
     onSuccess: () => {
@@ -335,6 +340,13 @@ export default function ManagementView() {
       toast({
         title: "הצלחה",
         description: editingSettlement ? "יישוב עודכן בהצלחה" : "יישוב נוסף בהצלחה",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "שגיאה",
+        description: error.message || "נכשל בשמירת יישוב",
+        variant: "destructive",
       });
     },
   });
@@ -1168,7 +1180,7 @@ export default function ManagementView() {
 
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <Label htmlFor="settlement-region">אזור</Label>
+                            <Label htmlFor="settlement-region">אזור <span className="text-red-500">*</span></Label>
                             <Select 
                               value={settlementForm.regionId} 
                               onValueChange={(value) => setSettlementForm(prev => ({ ...prev, regionId: value, subRegionId: '' }))}
@@ -1186,13 +1198,14 @@ export default function ManagementView() {
                             </Select>
                           </div>
                           <div>
-                            <Label htmlFor="settlement-subregion">תת-אזור</Label>
+                            <Label htmlFor="settlement-subregion">תת-אזור <span className="text-red-500">*</span></Label>
                             <Select 
                               value={settlementForm.subRegionId} 
                               onValueChange={(value) => setSettlementForm(prev => ({ ...prev, subRegionId: value }))}
+                              disabled={!settlementForm.regionId}
                             >
                               <SelectTrigger data-testid="select-settlement-subregion">
-                                <SelectValue placeholder="בחר תת-אזור" />
+                                <SelectValue placeholder={settlementForm.regionId ? "בחר תת-אזור" : "בחר אזור תחילה"} />
                               </SelectTrigger>
                               <SelectContent>
                                 {(subRegions as any[])
@@ -1204,6 +1217,9 @@ export default function ManagementView() {
                                   ))}
                               </SelectContent>
                             </Select>
+                            {!settlementForm.regionId && (
+                              <p className="text-xs text-orange-600 mt-1">יש לבחור אזור תחילה</p>
+                            )}
                           </div>
                         </div>
 
@@ -1303,7 +1319,7 @@ export default function ManagementView() {
 
                         <Button
                           onClick={() => createSettlementMutation.mutate(settlementForm)}
-                          disabled={createSettlementMutation.isPending || !settlementForm.name || !settlementForm.nameHebrew}
+                          disabled={createSettlementMutation.isPending || !settlementForm.name || !settlementForm.nameHebrew || !settlementForm.regionId || !settlementForm.subRegionId}
                           className="w-full bg-purple-600 hover:bg-purple-700"
                           data-testid="button-submit-settlement"
                         >
@@ -1316,21 +1332,46 @@ export default function ManagementView() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-gray-600">סה"כ יישובים במערכת</span>
-                    <Badge variant="secondary" className="text-lg px-3 py-1">
-                      {(settlements as any[]).length}
-                    </Badge>
+                  <div className="flex justify-between items-center gap-4">
+                    <div className="flex-1">
+                      <Input
+                        placeholder="חפש יישוב..."
+                        value={settlementSearchTerm}
+                        onChange={(e) => setSettlementSearchTerm(e.target.value)}
+                        className="w-full"
+                        data-testid="input-search-settlements"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-600">סה"כ יישובים:</span>
+                      <Badge variant="secondary" className="text-lg px-3 py-1">
+                        {(settlements as any[]).filter((settlement: any) => 
+                          !settlementSearchTerm || 
+                          settlement.nameHebrew?.toLowerCase().includes(settlementSearchTerm.toLowerCase()) || 
+                          settlement.name.toLowerCase().includes(settlementSearchTerm.toLowerCase())
+                        ).length}
+                      </Badge>
+                    </div>
                   </div>
 
                   <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {(settlements as any[]).length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <i className="fas fa-map-marker-alt text-4xl mb-4"></i>
-                        <p>אין יישובים במערכת</p>
-                      </div>
-                    ) : (
-                      (settlements as any[]).map((settlement: any) => (
+                    {(() => {
+                      const filteredSettlements = (settlements as any[]).filter((settlement: any) => 
+                        !settlementSearchTerm || 
+                        settlement.nameHebrew?.toLowerCase().includes(settlementSearchTerm.toLowerCase()) || 
+                        settlement.name.toLowerCase().includes(settlementSearchTerm.toLowerCase())
+                      );
+                      
+                      if (filteredSettlements.length === 0) {
+                        return (
+                          <div className="text-center py-8 text-gray-500">
+                            <i className="fas fa-map-marker-alt text-4xl mb-4"></i>
+                            <p>{settlementSearchTerm ? 'לא נמצאו יישובים תואמים' : 'אין יישובים במערכת'}</p>
+                          </div>
+                        );
+                      }
+                      
+                      return filteredSettlements.map((settlement: any) => (
                         <div key={settlement.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                           <div className="flex items-center gap-3">
                             <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
@@ -1370,8 +1411,8 @@ export default function ManagementView() {
                             </Button>
                           </div>
                         </div>
-                      ))
-                    )}
+                      ));
+                    })()}
                   </div>
                 </div>
               </CardContent>
