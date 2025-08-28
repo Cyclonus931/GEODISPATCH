@@ -22,6 +22,7 @@ import { Contractor, FaultType, Region } from "@shared/schema";
 import SettlementsManagement from "@/components/settlements-management";
 import FaultTypesExcelUpload from "@/components/fault-types-excel-upload";
 import ContractorsExcelUpload from "@/components/contractors-excel-upload";
+import UserManagement from "@/components/user-management";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -534,9 +535,10 @@ export default function ManagementView() {
   return (
     <div className="container mx-auto px-4 py-6">
       <Tabs defaultValue="management" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="management">ניהול נתונים</TabsTrigger>
           <TabsTrigger value="settlements">ניהול יישובים</TabsTrigger>
+          <TabsTrigger value="users">ניהול משתמשים</TabsTrigger>
           <TabsTrigger value="system">הגדרות מערכת</TabsTrigger>
         </TabsList>
 
@@ -1418,6 +1420,11 @@ export default function ManagementView() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        {/* User Management Tab */}
+        <TabsContent value="users">
+          <UserManagement />
         </TabsContent>
 
         {/* System Settings Tab */}

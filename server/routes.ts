@@ -83,6 +83,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User management routes (admin only)
+  app.get('/api/users', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      // Remove password from response
+      const usersWithoutPasswords = users.map(({ password, ...user }: any) => user);
+      res.json(usersWithoutPasswords);
+    } catch (error) {
+      console.error("Get users error:", error);
+      res.status(500).json({ message: "שגיאה בקבלת רשימת משתמשים" });
+    }
+  });
+
+  app.post('/api/users', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const result = insertUserSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          message: "נתונים לא תקינים",
+          errors: result.error.issues 
+        });
+      }
+
+      const { password, ...userData } = result.data;
+      const hashedPassword = await hashPassword(password);
+      
+      const newUser = await storage.createUser({
+        ...userData,
+        password: hashedPassword,
+      });
+
+      const { password: _, ...userWithoutPassword } = newUser;
+      res.status(201).json(userWithoutPassword);
+    } catch (error: any) {
+      console.error("Create user error:", error);
+      if (error.message?.includes('duplicate') || error.code === '23505') {
+        return res.status(409).json({ message: "שם המשתמש כבר קיים במערכת" });
+      }
+      res.status(500).json({ message: "שגיאה ביצירת משתמש חדש" });
+    }
+  });
+
+  app.put('/api/users/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const data = req.body;
+      
+      // If password is provided, hash it
+      if (data.password) {
+        data.password = await hashPassword(data.password);
+      }
+
+      const updatedUser = await storage.updateUser(id, data);
+      if (!updatedUser) {
+        return res.status(404).json({ message: "משתמש לא נמצא" });
+      }
+
+      const { password: _, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Update user error:", error);
+      res.status(500).json({ message: "שגיאה בעדכון משתמש" });
+    }
+  });
+
+  app.delete('/api/users/:id', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Prevent admin from deleting themselves
+      if (id === req.session.userId) {
+        return res.status(400).json({ message: "לא ניתן למחוק את המשתמש שלך" });
+      }
+
+      const deleted = await storage.deleteUser(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "משתמש לא נמצא" });
+      }
+
+      res.json({ message: "משתמש נמחק בהצלחה" });
+    } catch (error) {
+      console.error("Delete user error:", error);
+      res.status(500).json({ message: "שגיאה במחיקת משתמש" });
+    }
+  });
+
   // Configuration endpoint (public)
   app.get('/api/config', (req, res) => {
     res.json({
