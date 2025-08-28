@@ -1128,12 +1128,11 @@ export default function ManagementView() {
                     <i className="fas fa-map-marker-alt text-purple-600 mr-2"></i>
                     ניהול יישובים
                   </CardTitle>
-                  <Dialog open={showSettlementDialog} onOpenChange={handleCloseSettlementDialog}>
+                  <Dialog open={showSettlementDialog} onOpenChange={setShowSettlementDialog}>
                     <DialogTrigger asChild>
                       <Button 
                         className="bg-purple-600 hover:bg-purple-700" 
                         data-testid="button-add-settlement"
-                        onClick={() => setShowSettlementDialog(true)}
                       >
                         <i className="fas fa-plus mr-2"></i>
                         הוסף יישוב
