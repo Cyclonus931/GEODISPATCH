@@ -720,11 +720,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const settlementName = row['שם יישוב'] || row['יישוב'] || row['Settlement'] || '';
             const regionName = row['אזור'] || row['Region'] || '';
             const days = row['ימים'] || row['Days'] || 'א-ה';
-            const northHours = row['שעות צפון'] || row['North Hours'] || '';
-            const centerHours = row['שעות מרכז'] || row['Center Hours'] || '';
-            const southHours = row['שעות דרום'] || row['South Hours'] || '';
+            
+            // Extract working hours from any column that contains time format (HH:MM-HH:MM)
+            let workingHours = '';
+            for (const key of Object.keys(row)) {
+              const value = row[key];
+              if (typeof value === 'string' && value.match(/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/)) {
+                workingHours = value;
+                break;
+              }
+            }
 
-            if (!settlementName || !regionName) continue;
+            if (!settlementName) continue;
             
             const regionId = mapRegion(regionName);
             
@@ -733,15 +740,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               settlementsByRegion[regionId].push(settlementName);
             }
             
-            // Set working hours for each region
-            if (northHours && !regionalHours['region-north']) {
-              regionalHours['region-north'] = northHours;
-            }
-            if (centerHours && !regionalHours['region-center']) {
-              regionalHours['region-center'] = centerHours;
-            }
-            if (southHours && !regionalHours['region-south']) {
-              regionalHours['region-south'] = southHours;
+            // Set working hours for the region if found in this row
+            if (workingHours && !regionalHours[regionId]) {
+              regionalHours[regionId] = workingHours;
             }
           }
 

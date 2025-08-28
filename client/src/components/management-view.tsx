@@ -575,11 +575,15 @@ export default function ManagementView() {
               <div className="text-xs text-blue-700 space-y-2">
                 <div>
                   <p className="font-semibold">🔸 גיליון לכל קבלן:</p>
-                  <p className="mr-3">עמודות: שם יישוב, אזור, ימים, שעות צפון, שעות מרכז, שעות דרום</p>
+                  <p className="mr-3">עמודות: שם יישוב, אזור, ימים + שעות עבודה בתאים נפרדים (כמו 08:00-14:00)</p>
                 </div>
                 <div>
                   <p className="font-semibold">🔸 גיליון "עדיפויות" (חובה):</p>
                   <p className="mr-3">עמודות: שם קבלן, צפון, מרכז, דרום, דוא"ל, טלפון</p>
+                </div>
+                <div>
+                  <p className="font-semibold">🔸 חשוב:</p>
+                  <p className="mr-3 text-red-700">השעות צריכות להיות בפורמט HH:MM-HH:MM בתאים הנפרדים, לא בעמודות קבועות!</p>
                 </div>
                 <div>
                   <p className="font-semibold">🔸 דוגמה:</p>
