@@ -38,7 +38,7 @@ export default function ManagementView() {
     regionId: '',
     priority: 'normal',
     workingHours: '08:00-17:00',
-    faultTypes: [],
+    faultTypes: [] as string[],
     contractorType: 'regular',
     availableSettlements: [] as string[],
     slotDuration: 120,
@@ -355,7 +355,7 @@ export default function ManagementView() {
 
   // Google Maps geocoding function
   const searchCoordinates = async () => {
-    if (!settlementForm.address || !config?.googleMapsApiKey) {
+    if (!settlementForm.address || !(config as any)?.googleMapsApiKey) {
       toast({
         title: "שגיאה",
         description: "נדרש כתובת ומפתח Google Maps API",
@@ -368,7 +368,7 @@ export default function ManagementView() {
 
     try {
       const response = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(settlementForm.address)}&key=${config.googleMapsApiKey}`
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(settlementForm.address)}&key=${(config as any).googleMapsApiKey}`
       );
       
       const data = await response.json();
@@ -1196,7 +1196,7 @@ export default function ManagementView() {
                                 <SelectValue placeholder="בחר תת-אזור" />
                               </SelectTrigger>
                               <SelectContent>
-                                {subRegions
+                                {(subRegions as any[])
                                   .filter((subRegion: any) => subRegion.regionId === settlementForm.regionId)
                                   .map((subRegion: any) => (
                                     <SelectItem key={subRegion.id} value={subRegion.id}>
@@ -1320,18 +1320,18 @@ export default function ManagementView() {
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-gray-600">סה"כ יישובים במערכת</span>
                     <Badge variant="secondary" className="text-lg px-3 py-1">
-                      {settlements.length}
+                      {(settlements as any[]).length}
                     </Badge>
                   </div>
 
                   <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {settlements.length === 0 ? (
+                    {(settlements as any[]).length === 0 ? (
                       <div className="text-center py-8 text-gray-500">
                         <i className="fas fa-map-marker-alt text-4xl mb-4"></i>
                         <p>אין יישובים במערכת</p>
                       </div>
                     ) : (
-                      settlements.map((settlement: any) => (
+                      (settlements as any[]).map((settlement: any) => (
                         <div key={settlement.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                           <div className="flex items-center gap-3">
                             <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
