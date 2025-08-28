@@ -38,7 +38,7 @@ export default function ManagementView() {
     regionId: '',
     priority: 'normal',
     workingHours: '08:00-17:00',
-    maxTravelMinutes: 40,
+    faultTypes: [],
     contractorType: 'regular',
     availableSettlements: [] as string[],
     slotDuration: 120,
@@ -115,7 +115,7 @@ export default function ManagementView() {
         regionId: '',
         priority: 'normal',
         workingHours: '08:00-17:00',
-        maxTravelMinutes: 40,
+        faultTypes: [],
         contractorType: 'regular',
         availableSettlements: [],
         slotDuration: 120,
@@ -230,7 +230,7 @@ export default function ManagementView() {
       regionId: contractor.regionId || '',
       priority: contractor.priority || 'normal',
       workingHours: contractor.workingHours || '08:00-17:00',
-      maxTravelMinutes: contractor.maxTravelMinutes || 40,
+      faultTypes: contractor.faultTypes || [],
       contractorType: contractor.contractorType || 'regular',
       availableSettlements: contractor.availableSettlements || [],
       slotDuration: contractor.slotDuration || 120,
@@ -249,7 +249,7 @@ export default function ManagementView() {
       regionId: '',
       priority: 'normal',
       workingHours: '08:00-17:00',
-      maxTravelMinutes: 40,
+      faultTypes: [],
       contractorType: 'regular',
       availableSettlements: [],
       slotDuration: 120,
@@ -286,10 +286,10 @@ export default function ManagementView() {
 
     switch (type) {
       case 'contractors':
-        headers = 'שם,דוא"ל,טלפון,אזור,עדיפות,שעות עבודה,זמן נסיעה מקסימלי';
+        headers = 'שם,דוא"ל,טלפון,אזור,עדיפות,שעות עבודה,סוגי פקעים';
         csvData = contractors.map((contractor: any) => {
           const region = regions.find(r => r.id === contractor.regionId);
-          return `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${region?.nameHebrew || ''},${getPriorityLabel(contractor.priority)},${contractor.workingHours || ''},${contractor.maxTravelMinutes || ''}`;
+          return `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${region?.nameHebrew || ''},${getPriorityLabel(contractor.priority)},${contractor.workingHours || ''},${contractor.faultTypes?.length || 0} סוגי פקעים`;
         }).join('\n');
         fileName = 'קבלנים-ייצוא.csv';
         break;
@@ -493,15 +493,45 @@ export default function ManagementView() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="max-travel">זמן נסיעה מקסימלי (דקות)</Label>
-                        <Input
-                          id="max-travel"
-                          type="number"
-                          value={contractorForm.maxTravelMinutes}
-                          onChange={(e) => setContractorForm(prev => ({ ...prev, maxTravelMinutes: parseInt(e.target.value) }))}
-                          placeholder="40"
-                          data-testid="input-max-travel"
-                        />
+                        <Label htmlFor="fault-types">סוגי פקעים שהקבלן יכול לבצע</Label>
+                        <Select value="" onValueChange={(value) => {
+                          const currentTypes = contractorForm.faultTypes || [];
+                          if (!currentTypes.includes(value)) {
+                            setContractorForm(prev => ({ ...prev, faultTypes: [...currentTypes, value] }));
+                          }
+                        }}>
+                          <SelectTrigger data-testid="select-fault-types">
+                            <SelectValue placeholder="בחר סוגי פקעים" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {faultTypes.map((type: any) => (
+                              <SelectItem key={type.id} value={type.id}>
+                                {type.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {contractorForm.faultTypes && contractorForm.faultTypes.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {contractorForm.faultTypes.map((typeId) => {
+                              const type = faultTypes.find((t: any) => t.id === typeId);
+                              return type ? (
+                                <Badge key={typeId} variant="secondary" className="text-xs">
+                                  {type.name}
+                                  <button
+                                    onClick={() => {
+                                      const newTypes = contractorForm.faultTypes?.filter(t => t !== typeId) || [];
+                                      setContractorForm(prev => ({ ...prev, faultTypes: newTypes }));
+                                    }}
+                                    className="ml-1 hover:text-red-600"
+                                  >
+                                    ×
+                                  </button>
+                                </Badge>
+                              ) : null;
+                            })}
+                          </div>
+                        )}
                       </div>
                     </>
                   )}

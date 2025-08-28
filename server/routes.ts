@@ -736,7 +736,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               regionId: regionId,
               priority: priority,
               workingHours: hours,
-              maxTravelMinutes: 40,
+              faultTypes: [],
               contractorType: 'regular',
               availableSettlements: settlementsByRegion[regionId] || [],
               slotDuration: 120,

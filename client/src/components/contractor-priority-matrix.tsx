@@ -218,7 +218,7 @@ export default function ContractorPriorityMatrix() {
                         {...provided.droppableProps}
                         className={`
                           min-h-16 p-2 border-2 border-dashed rounded-lg
-                          ${snapshot.isDraggedOver ? 'border-blue-500 bg-blue-50' : 'border-gray-300'}
+                          ${snapshot.isDraggingOver ? 'border-blue-500 bg-blue-50' : 'border-gray-300'}
                           ${priorityColors[priority]}
                         `}
                       >

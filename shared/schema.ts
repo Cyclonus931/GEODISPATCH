@@ -101,7 +101,7 @@ export const contractors = pgTable("contractors", {
   regionId: varchar("region_id").references(() => regions.id),
   priority: varchar("priority", { length: 20 }).notNull().default("normal"), // low, normal, high
   workingHours: varchar("working_hours", { length: 50 }).default("08:00-18:00"),
-  maxTravelMinutes: integer("max_travel_minutes").default(40),
+  faultTypes: text("fault_types").array().default(sql`'{}'::text[]`),
   isActive: boolean("is_active").default(true),
   rating: real("rating").default(5.0),
   contractorType: varchar("contractor_type", { length: 20 }).default("regular"), // "regular" או "nextcom"
