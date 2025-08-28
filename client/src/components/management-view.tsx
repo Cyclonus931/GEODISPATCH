@@ -116,7 +116,7 @@ export default function ManagementView() {
     queryKey: ['/api/system-settings'],
   });
 
-  const { data: config } = useQuery({
+  const { data: config = {} } = useQuery({
     queryKey: ['/api/config'],
   });
 
