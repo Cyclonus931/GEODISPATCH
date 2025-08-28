@@ -260,23 +260,69 @@ export default function ManagementView() {
     },
   });
 
-  const handleExportData = () => {
-    // Create a simple CSV export
-    const csvData = contractors.map((contractor: any) =>
-      `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${contractor.priority}`
-    ).join('\n');
+  const handleExportData = (type: 'contractors' | 'fault-types' | 'settlements') => {
+    let csvData: string;
+    let headers: string;
+    let fileName: string;
 
-    const blob = new Blob([`Name,Email,Phone,Priority\n${csvData}`], { type: 'text/csv' });
+    switch (type) {
+      case 'contractors':
+        headers = 'שם,דוא"ל,טלפון,אזור,עדיפות,שעות עבודה,זמן נסיעה מקסימלי';
+        csvData = contractors.map((contractor: any) => {
+          const region = regions.find(r => r.id === contractor.regionId);
+          return `${contractor.name},${contractor.email || ''},${contractor.phone || ''},${region?.nameHebrew || ''},${getPriorityLabel(contractor.priority)},${contractor.workingHours || ''},${contractor.maxTravelMinutes || ''}`;
+        }).join('\n');
+        fileName = 'קבלנים-ייצוא.csv';
+        break;
+
+      case 'fault-types':
+        headers = 'שם בעברית,משך בדקות,SLA בימים,תאריך יצירה';
+        csvData = faultTypes.map((faultType: any) => {
+          const createdDate = new Date(faultType.createdAt).toLocaleDateString('he-IL');
+          return `${faultType.nameHebrew || faultType.name},${faultType.durationMinutes},${faultType.slaDays},${createdDate}`;
+        }).join('\n');
+        fileName = 'סוגי-פקעות-ייצוא.csv';
+        break;
+
+      case 'settlements':
+        // Fetch settlements data
+        fetch('/api/settlements', { credentials: "include" })
+          .then(res => res.json())
+          .then(settlements => {
+            headers = 'שם יישוב,כתובת,אזור,תת-אזור,קואורדינטות,ימי הגעה,שעות עבודה,מספר סלוטים';
+            csvData = settlements.map((settlement: any) => {
+              const region = regions.find(r => r.id === settlement.regionId);
+              return `${settlement.nameHebrew || settlement.name},${settlement.address || ''},${region?.nameHebrew || ''},${settlement.subRegionName || ''},${settlement.latitude && settlement.longitude ? `${settlement.latitude},${settlement.longitude}` : ''},${settlement.arrivalDays || ''},${settlement.workingHours || ''},${settlement.availableSlots || ''}`;
+            }).join('\n');
+            fileName = 'יישובים-ייצוא.csv';
+            
+            const blob = new Blob([`\uFEFF${headers}\n${csvData}`], { type: 'text/csv;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            window.URL.revokeObjectURL(url);
+
+            toast({
+              title: "נתונים יוצאו בהצלחה",
+              description: `קובץ ${fileName} הורד למחשב`,
+            });
+          });
+        return;
+    }
+
+    const blob = new Blob([`\uFEFF${headers}\n${csvData}`], { type: 'text/csv;charset=utf-8' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'contractors-export.csv';
+    a.download = fileName;
     a.click();
     window.URL.revokeObjectURL(url);
 
     toast({
       title: "נתונים יוצאו בהצלחה",
-      description: "קובץ הנתונים הורד למחשב",
+      description: `קובץ ${fileName} הורד למחשב`,
     });
   };
 
@@ -669,14 +715,34 @@ export default function ManagementView() {
             <div className="space-y-4">
               <h4 className="font-medium text-gray-800 border-b pb-2">ניהול נתונים</h4>
 
-              <Button
-                onClick={handleExportData}
-                className="w-full bg-blue-600 hover:bg-blue-700"
-                data-testid="button-export-data"
-              >
-                <i className="fas fa-download mr-2"></i>
-                ייצוא נתונים
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  onClick={() => handleExportData('contractors')}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                  data-testid="button-export-contractors"
+                >
+                  <i className="fas fa-users mr-2"></i>
+                  ייצוא קבלנים
+                </Button>
+
+                <Button
+                  onClick={() => handleExportData('fault-types')}
+                  className="w-full bg-green-600 hover:bg-green-700"
+                  data-testid="button-export-fault-types"
+                >
+                  <i className="fas fa-tools mr-2"></i>
+                  ייצוא סוגי פק"עות
+                </Button>
+
+                <Button
+                  onClick={() => handleExportData('settlements')}
+                  className="w-full bg-purple-600 hover:bg-purple-700"
+                  data-testid="button-export-settlements"
+                >
+                  <i className="fas fa-map-marker-alt mr-2"></i>
+                  ייצוא יישובים
+                </Button>
+              </div>
 
               <Button
                 variant="outline"

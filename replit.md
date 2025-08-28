@@ -12,12 +12,32 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (August 28, 2025)
 
+### Complete Edit & Delete Functionality
+- ✓ Added complete edit and delete functionality for contractors in management view
+- ✓ Added complete edit and delete functionality for fault types in management view
+- ✓ Updated dialogs to show proper titles (Add vs Edit) based on context
+- ✓ Fixed all onClick handlers for edit and delete buttons
+
+### Enhanced Data Export System
+- ✓ Replaced single export button with 3 separate export options
+- ✓ Export contractors with full details (name, email, phone, region, priority, working hours, travel time)
+- ✓ Export fault types with Hebrew names, duration, SLA days, and creation date
+- ✓ Export settlements with all details (name, address, region, sub-region, coordinates, working hours, slots)
+- ✓ Added UTF-8 BOM support for proper Hebrew display in Excel
+- ✓ Proper Hebrew file names for all exports
+
+### Google Maps Integration Fixes
+- ✓ Fixed Google Maps to read settings from system configuration instead of hardcoded values
+- ✓ Map center and zoom level now dynamically loaded from database settings
+- ✓ Updated GoogleMap component to accept mapCenter and zoomLevel props
+- ✓ Connected map-view to system settings for proper configuration
+
 ### Fault Types Excel Upload & Management
 - ✓ Fixed Excel upload functionality - changed from apiRequest to direct fetch for better multipart form data handling
 - ✓ Added intelligent column name detection for Hebrew and English Excel files
 - ✓ Added user guidance for Excel file format requirements
 - ✓ Enhanced error logging and debugging for Excel processing
-- ✓ Confirmed edit and delete functionality exists in UI with proper buttons
+- ✓ Successfully processed 5 fault types from uploaded Excel file
 
 ### UI/UX Improvements  
 - ✓ Removed "תת-אזור" prefix from all sub-region displays
