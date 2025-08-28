@@ -750,6 +750,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
               slotsPerWeek: 2
             };
 
+            // Check if contractor with this name and region already exists
+            const existingContractors = await storage.getAllContractors();
+            const existingContractor = existingContractors.find(c => 
+              c.name === contractorData.name && c.regionId === contractorData.regionId
+            );
+            
+            if (existingContractor) {
+              console.log(`Contractor ${contractorData.name} already exists, skipping`);
+              continue;
+            }
+            
             console.log(`Creating contractor:`, contractorData);
             await storage.createContractor(contractorData);
             processedCount++;
