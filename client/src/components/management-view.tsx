@@ -487,8 +487,9 @@ export default function ManagementView() {
                         size="sm"
                         onClick={() => handleEditContractor(contractor)}
                         data-testid={`button-edit-contractor-${contractor.id}`}
+                        className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                       >
-                        <i className="fas fa-edit text-orange-600"></i>
+                        ✏️ עריכה
                       </Button>
                       <Button
                         variant="ghost"
@@ -496,8 +497,9 @@ export default function ManagementView() {
                         onClick={() => deleteContractorMutation.mutate(contractor.id)}
                         disabled={deleteContractorMutation.isPending}
                         data-testid={`button-delete-contractor-${contractor.id}`}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       >
-                        <i className="fas fa-trash text-red-600"></i>
+                        🗑️ מחיקה
                       </Button>
                     </div>
                   </div>
@@ -625,8 +627,9 @@ export default function ManagementView() {
                         size="sm"
                         onClick={() => handleEditFaultType(faultType)}
                         data-testid={`button-edit-fault-type-${faultType.id}`}
+                        className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                       >
-                        <i className="fas fa-edit text-orange-600"></i>
+                        ✏️ עריכה
                       </Button>
                       <Button
                         variant="ghost"
@@ -634,8 +637,9 @@ export default function ManagementView() {
                         onClick={() => handleDeleteFaultType(faultType.id)}
                         disabled={deleteFaultTypeMutation.isPending}
                         data-testid={`button-delete-fault-type-${faultType.id}`}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       >
-                        <i className="fas fa-trash text-red-600"></i>
+                        🗑️ מחיקה
                       </Button>
                     </div>
                   </div>
