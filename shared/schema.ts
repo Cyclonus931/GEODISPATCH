@@ -165,6 +165,16 @@ export const activityLog = pgTable("activity_log", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Contractor priorities matrix table
+export const contractorPriorities = pgTable("contractor_priorities", {
+  id: text("id").primaryKey().$defaultFn(() => nanoid()),
+  contractorId: text("contractor_id").notNull().references(() => contractors.id, { onDelete: 'cascade' }),
+  regionId: text("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
+  priority: text("priority").notNull().default('normal'), // 'low', 'normal', 'high'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   appointments: many(appointments),
@@ -282,6 +292,12 @@ export const insertSystemSettingsSchema = createInsertSchema(systemSettings).omi
   updatedAt: true,
 });
 
+export const insertContractorPrioritySchema = createInsertSchema(contractorPriorities).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -303,3 +319,5 @@ export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
 
 export type SystemSettings = typeof systemSettings.$inferSelect;
 export type InsertSystemSettings = z.infer<typeof insertSystemSettingsSchema>;
+export type ContractorPriority = typeof contractorPriorities.$inferSelect;
+export type InsertContractorPriority = z.infer<typeof insertContractorPrioritySchema>;

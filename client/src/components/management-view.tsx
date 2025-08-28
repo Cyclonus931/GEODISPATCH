@@ -22,6 +22,8 @@ import { Contractor, FaultType, Region } from "@shared/schema";
 import SettlementsManagement from "@/components/settlements-management";
 import FaultTypesExcelUpload from "@/components/fault-types-excel-upload";
 import ContractorsExcelUpload from "@/components/contractors-excel-upload";
+import ContractorPriorityMatrix from "@/components/contractor-priority-matrix";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export default function ManagementView() {
@@ -360,18 +362,26 @@ export default function ManagementView() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">ניהול מערכת</h1>
-        <p className="text-gray-600">ניהול קבלנים, יישובים, סוגי פקעים והגדרות מערכת</p>
-      </div>
+    <div className="container mx-auto px-4 py-6">
+      <Tabs defaultValue="management" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="management">ניהול נתונים</TabsTrigger>
+          <TabsTrigger value="priorities">מטריצת עדיפויות</TabsTrigger>
+        </TabsList>
 
-      {/* Settlements Management Section */}
-      <SettlementsManagement />
+        <TabsContent value="management">
+          <div className="space-y-6">
+            {/* Page Header */}
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold text-gray-900 mb-2">ניהול מערכת</h1>
+              <p className="text-gray-600">ניהול קבלנים, יישובים, סוגי פקעים והגדרות מערכת</p>
+            </div>
 
-      {/* Rest of Management Components */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Settlements Management Section */}
+            <SettlementsManagement />
+
+            {/* Rest of Management Components */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
       {/* Contractor Management */}
       <Card>
@@ -921,7 +931,14 @@ export default function ManagementView() {
           </div>
         </CardContent>
       </Card>
-      </div>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="priorities" className="mt-6">
+          <ContractorPriorityMatrix />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

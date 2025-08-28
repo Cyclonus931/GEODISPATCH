@@ -651,12 +651,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const row of prioritiesData as any[]) {
         const contractorName = row['שם קבלן'] || row['Name'] || row['Contractor Name'] || '';
         if (contractorName) {
+          const northPriority = row['צפון'] || row['North'] || 'רגילה';
+          const centerPriority = row['מרכז'] || row['Center'] || 'רגילה';
+          const southPriority = row['דרום'] || row['South'] || 'רגילה';
+          
           prioritiesMap.set(contractorName, {
             email: row['דוא"ל'] || row['Email'] || '',
             phone: row['טלפון'] || row['Phone'] || '',
-            northPriority: mapPriority(row['צפון'] || row['North'] || 'רגילה'),
-            centerPriority: mapPriority(row['מרכז'] || row['Center'] || 'רגילה'),
-            southPriority: mapPriority(row['דרום'] || row['South'] || 'רגילה')
+            northPriority: mapPriority(northPriority),
+            centerPriority: mapPriority(centerPriority),
+            southPriority: mapPriority(southPriority)
           });
         }
       }
@@ -842,6 +846,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting contractor:", error);
       res.status(500).json({ message: "Failed to delete contractor" });
+    }
+  });
+
+  // Contractor priorities routes
+  app.get('/api/contractor-priorities', isAuthenticated, async (req: any, res) => {
+    try {
+      const priorities = await storage.getAllContractorPriorities();
+      res.json(priorities);
+    } catch (error) {
+      console.error("Error fetching contractor priorities:", error);
+      res.status(500).json({ message: "Failed to fetch contractor priorities" });
+    }
+  });
+
+  app.post('/api/contractor-priorities/bulk', isAuthenticated, requireAdmin, async (req: any, res) => {
+    try {
+      const priorities = req.body; // Array of ContractorPriority objects
+      await storage.bulkUpdateContractorPriorities(priorities);
+
+      // Log activity
+      await storage.logActivity(req.user.id, 'BULK_UPDATE_PRIORITIES', 'priorities', `${priorities.length} updates`);
+
+      res.json({ message: "Priorities updated successfully" });
+    } catch (error) {
+      console.error("Error updating contractor priorities:", error);
+      res.status(500).json({ message: "Failed to update contractor priorities" });
     }
   });
 

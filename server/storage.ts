@@ -10,6 +10,7 @@ import {
   appointments,
   activityLog,
   systemSettings,
+  contractorPriorities,
   type User,
   type InsertUser,
   type Region,
@@ -27,6 +28,8 @@ import {
   type InsertAppointment,
   type SystemSettings,
   type InsertSystemSettings,
+  type ContractorPriority,
+  type InsertContractorPriority,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, inArray, sql, like } from "drizzle-orm";
@@ -96,6 +99,10 @@ export interface IStorage {
   // System settings
   getSystemSettings(): Promise<SystemSettings | undefined>;
   updateSystemSettings(settings: Partial<InsertSystemSettings>): Promise<SystemSettings>;
+  
+  // Contractor priorities
+  getAllContractorPriorities(): Promise<ContractorPriority[]>;
+  bulkUpdateContractorPriorities(priorities: InsertContractorPriority[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -534,6 +541,21 @@ export class DatabaseStorage implements IStorage {
         .values(settingsData)
         .returning();
       return created;
+    }
+  }
+
+  // Contractor priorities
+  async getAllContractorPriorities(): Promise<ContractorPriority[]> {
+    return await db.select().from(contractorPriorities);
+  }
+
+  async bulkUpdateContractorPriorities(priorities: InsertContractorPriority[]): Promise<void> {
+    // Clear existing priorities
+    await db.delete(contractorPriorities);
+    
+    // Insert new priorities
+    if (priorities.length > 0) {
+      await db.insert(contractorPriorities).values(priorities);
     }
   }
 }
