@@ -631,6 +631,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "הקובץ ריק או לא תקין" });
       }
 
+      console.log("Excel sheet names found:", workbook.SheetNames);
+
       let processedCount = 0;
       const errors: string[] = [];
       const contractors: any[] = [];
@@ -645,11 +647,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       if (!detailsSheet) {
-        return res.status(400).json({ message: "חסר גיליון 'פרטי קבלנים'. יש להוסיף גיליון בשם 'פרטי קבלנים'" });
+        console.log("Details sheet not found. Available sheets:", workbook.SheetNames);
+        // Don't require details sheet - create contractors anyway
+        console.log("Proceeding without details sheet - will use defaults");
+      } else {
+        console.log("Details sheet found:", detailsSheet);
       }
 
-      // Parse contractor details sheet
-      const detailsData = XLSX.utils.sheet_to_json(workbook.Sheets[detailsSheet]);
+      // Parse contractor details sheet (if exists)
+      const detailsData = detailsSheet ? XLSX.utils.sheet_to_json(workbook.Sheets[detailsSheet]) : [];
       // Helper functions
       const mapPriority = (priority: string): string => {
         const priorityMap: { [key: string]: string } = {
@@ -699,9 +705,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const sheetName of workbook.SheetNames) {
         if (sheetName === detailsSheet) continue;
         
+        console.log(`Processing contractor sheet: ${sheetName}`);
+        
         try {
           const worksheet = workbook.Sheets[sheetName];
           const sheetData = XLSX.utils.sheet_to_json(worksheet);
+          
+          console.log(`Sheet ${sheetName} data length:`, sheetData.length);
+          if (sheetData.length > 0) {
+            console.log(`First row sample:`, sheetData[0]);
+          }
           
           if (sheetData.length === 0) continue;
           
