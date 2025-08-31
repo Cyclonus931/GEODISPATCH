@@ -431,7 +431,6 @@ export class DatabaseStorage implements IStorage {
         contractorName: contractors.name,
         contractorPhone: contractors.phone,
         faultTypeName: faultTypes.nameHebrew,
-        faultTypeEstimatedDuration: faultTypes.estimatedDuration,
         createdByUsername: users.username
       })
       .from(appointments)
@@ -469,7 +468,6 @@ export class DatabaseStorage implements IStorage {
         contractorName: contractors.name,
         contractorPhone: contractors.phone,
         faultTypeName: faultTypes.nameHebrew,
-        faultTypeEstimatedDuration: faultTypes.estimatedDuration,
         createdByUsername: users.username
       })
       .from(appointments)

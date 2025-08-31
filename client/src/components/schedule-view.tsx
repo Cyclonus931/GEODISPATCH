@@ -82,11 +82,14 @@ export default function ScheduleView() {
     },
   });
 
-  // Group appointments by date and time
-  const appointmentsByDay = appointments.reduce((acc: Record<string, any[]>, appointment: any) => {
-    const date = appointment.scheduledDate.split('T')[0];
-    if (!acc[date]) acc[date] = [];
-    acc[date].push(appointment);
+  // Group appointments by date and time - ensure appointments is an array
+  const validAppointments = Array.isArray(appointments) ? appointments : [];
+  const appointmentsByDay = validAppointments.reduce((acc: Record<string, any[]>, appointment: any) => {
+    if (appointment && appointment.scheduledDate) {
+      const date = appointment.scheduledDate.split('T')[0];
+      if (!acc[date]) acc[date] = [];
+      acc[date].push(appointment);
+    }
     return acc;
   }, {});
 
