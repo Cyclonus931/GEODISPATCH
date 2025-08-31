@@ -149,6 +149,7 @@ export const appointments = pgTable("appointments", {
   endTime: varchar("end_time", { length: 5 }).notNull(), // "10:00"
   status: appointmentStatusEnum("status").default("scheduled"),
   notes: text("notes"),
+  salesforceTicketNumber: varchar("salesforce_ticket_number", { length: 50 }),
   managerApproval: boolean("manager_approval").default(false),
   travelTimeMinutes: integer("travel_time_minutes"),
   createdById: varchar("created_by_id").references(() => users.id),

@@ -16,6 +16,7 @@ interface CoordinationForm {
   settlementId: string;
   faultTypeId: string;
   preferredDate: string;
+  salesforceTicketNumber: string;
   notes: string;
   managerApproval: boolean;
 }
@@ -28,6 +29,7 @@ export default function CoordinationView() {
     settlementId: '',
     faultTypeId: '',
     preferredDate: '',
+    salesforceTicketNumber: '',
     notes: '',
     managerApproval: false,
   });
@@ -117,14 +119,31 @@ export default function CoordinationView() {
   const handleSelectTechnician = (contractor: any, timeSlot: string) => {
     const [startTime, endTime] = timeSlot.split('-');
     
+    // Use the proposed date from contractor if available, otherwise use form date
+    let appointmentDate = form.preferredDate;
+    if (contractor.proposedDate) {
+      appointmentDate = contractor.proposedDate;
+    }
+    
+    // Validate date
+    if (!appointmentDate || appointmentDate === 'Invalid Date') {
+      toast({
+        title: "שגיאה בתאריך",
+        description: "תאריך התיאום לא תקין",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     appointmentMutation.mutate({
       settlementId: form.settlementId,
       contractorId: contractor.id,
       faultTypeId: form.faultTypeId,
-      scheduledDate: new Date(form.preferredDate).toISOString(),
+      scheduledDate: new Date(appointmentDate).toISOString(),
       startTime,
       endTime,
       notes: form.notes,
+      salesforceTicketNumber: form.salesforceTicketNumber,
       managerApproval: form.managerApproval,
       status: 'scheduled',
     });
@@ -175,7 +194,18 @@ export default function CoordinationView() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">תאריך מועדף</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">מספר פניה ב-Salesforce</label>
+            <Input
+              type="number"
+              placeholder="הזן מספר פניה"
+              value={form.salesforceTicketNumber}
+              onChange={(e) => setForm(prev => ({ ...prev, salesforceTicketNumber: e.target.value }))}
+              data-testid="input-salesforce-ticket"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">תאריך מועדף (אופציונלי)</label>
             <Input
               type="date"
               value={form.preferredDate}
@@ -183,6 +213,7 @@ export default function CoordinationView() {
               min={new Date().toISOString().split('T')[0]}
               data-testid="input-preferred-date"
             />
+            <p className="text-xs text-gray-500 mt-1">השאר ריק למערכת תמצא את האפשרויות הטובות ביותר</p>
           </div>
 
           <div>
