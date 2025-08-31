@@ -93,25 +93,44 @@ export default function ScheduleView() {
     return acc;
   }, {});
 
-  // Contractor color mapping
+  // Contractor color mapping - distinct and vibrant colors
   const contractorColors = [
-    'bg-blue-100 text-blue-800 border-blue-200',
-    'bg-green-100 text-green-800 border-green-200',
-    'bg-purple-100 text-purple-800 border-purple-200',
-    'bg-orange-100 text-orange-800 border-orange-200',
-    'bg-pink-100 text-pink-800 border-pink-200',
-    'bg-indigo-100 text-indigo-800 border-indigo-200',
+    'bg-red-200 text-red-900 border-red-300',
+    'bg-blue-200 text-blue-900 border-blue-300', 
+    'bg-green-200 text-green-900 border-green-300',
+    'bg-yellow-200 text-yellow-900 border-yellow-300',
+    'bg-purple-200 text-purple-900 border-purple-300',
+    'bg-pink-200 text-pink-900 border-pink-300',
+    'bg-indigo-200 text-indigo-900 border-indigo-300',
+    'bg-teal-200 text-teal-900 border-teal-300',
+    'bg-orange-200 text-orange-900 border-orange-300',
+    'bg-cyan-200 text-cyan-900 border-cyan-300',
+    'bg-lime-200 text-lime-900 border-lime-300',
+    'bg-emerald-200 text-emerald-900 border-emerald-300',
   ];
 
   const getContractorColor = (contractorName: string) => {
     if (!contractorName) return contractorColors[0];
-    // Create a simple hash from contractor name to ensure consistent colors
+    
+    // Enhanced hash function for better distribution
     let hash = 0;
-    for (let i = 0; i < contractorName.length; i++) {
-      const char = contractorName.charCodeAt(i);
+    const name = contractorName.toLowerCase().trim();
+    
+    // Use multiple hash rounds for better distribution
+    for (let i = 0; i < name.length; i++) {
+      const char = name.charCodeAt(i);
       hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32-bit integer
+      hash = Math.imul(hash, 0x5bd1e995); // Additional mixing
+      hash ^= hash >>> 15;
     }
+    
+    // Add extra randomization based on name length and first/last chars
+    if (name.length > 0) {
+      hash += name.charCodeAt(0) * 31;
+      hash += name.charCodeAt(name.length - 1) * 17;
+      hash += name.length * 13;
+    }
+    
     const index = Math.abs(hash) % contractorColors.length;
     return contractorColors[index];
   };
