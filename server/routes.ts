@@ -1033,15 +1033,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/appointments', isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub || req.user?.id || req.user?.user?.id;
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID not found" });
+      }
+
       const validatedData = insertAppointmentSchema.parse({
         ...req.body,
-        createdById: req.user.claims.sub
+        createdById: userId
       });
 
       const appointment = await storage.createAppointment(validatedData);
 
       // Log activity
-      await storage.logActivity(req.user.claims.sub, 'CREATE_APPOINTMENT', 'appointment', appointment.id);
+      await storage.logActivity(userId, 'CREATE_APPOINTMENT', 'appointment', appointment.id);
 
       res.json(appointment);
     } catch (error) {
@@ -1076,6 +1082,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting appointment:", error);
       res.status(500).json({ message: "Failed to delete appointment" });
+    }
+  });
+
+  // Google Maps distance calculation endpoint
+  app.post('/api/calculate-distance', isAuthenticated, async (req, res) => {
+    try {
+      const { origins, destinations } = req.body;
+      const settings = await storage.getSystemSettings();
+      
+      if (!settings.googleMapsApiKey) {
+        return res.status(400).json({ message: "Google Maps API key not configured" });
+      }
+
+      // Call Google Maps Distance Matrix API
+      const googleUrl = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(origins[0])}&destinations=${encodeURIComponent(destinations[0])}&key=${settings.googleMapsApiKey}&language=he&units=metric`;
+      
+      const response = await fetch(googleUrl);
+      const data = await response.json();
+      
+      if (data.status === 'OK' && data.rows[0].elements[0].status === 'OK') {
+        const element = data.rows[0].elements[0];
+        const travelMinutes = Math.round(element.duration.value / 60);
+        const distance = element.distance.text;
+        
+        res.json({ travelMinutes, distance });
+      } else {
+        throw new Error('Distance calculation failed');
+      }
+    } catch (error) {
+      console.error("Error calculating distance:", error);
+      res.status(500).json({ message: "Distance calculation failed" });
     }
   });
 

@@ -82,21 +82,30 @@ export class CoordinationService {
     const recommendations: AdvancedRecommendation[] = [];
     const slaDeadline = this.calculateSLADeadline(faultType.slaDays);
     
-    // Filter contractors who can handle this fault type
-    const qualifiedContractors = contractors.filter(contractor => 
-      contractor.isActive && 
-      this.canHandleFaultType(contractor, faultType) &&
-      this.isWithinTravelLimit(contractor, settlement)
-    );
+    // Filter contractors who can handle this fault type and check travel distance
+    const qualifiedContractors: any[] = [];
+    
+    for (const contractor of contractors) {
+      if (!contractor.isActive || !this.canHandleFaultType(contractor, faultType)) {
+        continue;
+      }
+      
+      // Calculate actual travel distance using Google Maps if available
+      const travelInfo = await this.calculateTravelDistance(contractor, settlement);
+      if (travelInfo.travelMinutes <= 40) {
+        contractor.actualTravelMinutes = travelInfo.travelMinutes;
+        contractor.travelDistance = travelInfo.distance;
+        qualifiedContractors.push(contractor);
+      }
+    }
 
-    // Group contractors by region preference
+    // Group contractors by region preference - only those that don't require manager approval
     const regionalContractors = qualifiedContractors.filter(c => c.regionId === settlement.regionId);
-    const otherContractors = qualifiedContractors.filter(c => c.regionId !== settlement.regionId);
-
+    
     // Strategy 1: Find optimal day for preferred contractors with existing work in area
     for (const contractor of regionalContractors.sort((a, b) => this.getContractorPriorityScore(b) - this.getContractorPriorityScore(a))) {
       const bestDay = this.findOptimalDayForContractor(contractor, settlement, slaDeadline, existingAppointments);
-      if (bestDay) {
+      if (bestDay && !this.requiresManagerApproval(contractor, settlement, bestDay.date, bestDay.timeSlot)) {
         recommendations.push({
           id: `rec_${contractor.id}_${bestDay.date}`,
           contractorId: contractor.id,
@@ -114,11 +123,13 @@ export class CoordinationService {
       }
     }
 
-    // Strategy 2: If no good regional options, check other contractors
+    // Strategy 2: If not enough options, find alternatives within same criteria (no manager approval needed)
     if (recommendations.length < 3) {
-      for (const contractor of otherContractors.sort((a, b) => this.getContractorPriorityScore(b) - this.getContractorPriorityScore(a))) {
+      for (const contractor of qualifiedContractors) {
+        if (recommendations.some(r => r.contractorId === contractor.id)) continue;
+        
         const bestDay = this.findOptimalDayForContractor(contractor, settlement, slaDeadline, existingAppointments);
-        if (bestDay) {
+        if (bestDay && !this.requiresManagerApproval(contractor, settlement, bestDay.date, bestDay.timeSlot)) {
           recommendations.push({
             id: `rec_${contractor.id}_${bestDay.date}`,
             contractorId: contractor.id,
@@ -129,7 +140,7 @@ export class CoordinationService {
             timeSlot: bestDay.timeSlot,
             matchScore: bestDay.score,
             reasonForRecommendation: bestDay.reason,
-            requiresManagerApproval: true,
+            requiresManagerApproval: false,
             dayType: bestDay.type,
             workloadUtilization: bestDay.utilization
           });
@@ -137,13 +148,42 @@ export class CoordinationService {
       }
     }
 
-    // Strategy 3: If still not enough options, find closest available slots
-    if (recommendations.length < 3) {
-      const emergencyOptions = this.findEmergencySlots(qualifiedContractors, settlement, slaDeadline, existingAppointments);
-      recommendations.push(...emergencyOptions);
+    return recommendations.slice(0, 3);
+  }
+
+  private static async calculateTravelDistance(contractor: any, settlement: any): Promise<{travelMinutes: number, distance: string}> {
+    try {
+      // Try to use Google Maps Distance Matrix API if available
+      const response = await fetch('/api/calculate-distance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          origins: [contractor.address || `${contractor.name} location`],
+          destinations: [settlement.address],
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.travelMinutes && data.distance) {
+          return {
+            travelMinutes: data.travelMinutes,
+            distance: data.distance
+          };
+        }
+      }
+    } catch (error) {
+      console.warn('Google Maps API not available, using estimated values');
     }
 
-    return recommendations.slice(0, 3);
+    // Fallback to estimated values
+    const baseMinutes = contractor.regionId === settlement.regionId ? 25 : 35;
+    const variance = Math.random() * 10 - 5; // Random variance of ±5 minutes
+    
+    return {
+      travelMinutes: Math.round(baseMinutes + variance),
+      distance: `${Math.round((baseMinutes + variance) * 1.2)} ק"מ`
+    };
   }
 
   private static async getRecommendationsForSpecificDate(

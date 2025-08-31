@@ -152,7 +152,12 @@ export default function SmartRecommendations({
                   <div className="flex items-center gap-4 text-sm">
                     <div className="flex items-center gap-2">
                       <i className="fas fa-calendar text-blue-600"></i>
-                      <span>{new Date(contractor.proposedDate).toLocaleDateString('he-IL')}</span>
+                      <span>
+                        {contractor.proposedDate && contractor.proposedDate !== 'Invalid Date' 
+                          ? new Date(contractor.proposedDate).toLocaleDateString('he-IL')
+                          : 'תאריך לא זמין'
+                        }
+                      </span>
                     </div>
                     {contractor.proposedTimeSlot && (
                       <div className="flex items-center gap-2">
