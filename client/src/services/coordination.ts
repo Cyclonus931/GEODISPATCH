@@ -295,10 +295,12 @@ export class CoordinationService {
   }
 
   private static analyzeContractorDay(contractor: any, dateStr: string, settlement: any, existingAppointments: any[]): any {
-    const dayAppointments = existingAppointments.filter(apt => 
-      apt.contractorId === contractor.id && 
-      apt.scheduledDate.split('T')[0] === dateStr
-    );
+    const dayAppointments = existingAppointments.filter(apt => {
+      const appointmentDate = apt.scheduledDate instanceof Date 
+        ? apt.scheduledDate.toISOString().split('T')[0] 
+        : new Date(apt.scheduledDate).toISOString().split('T')[0];
+      return apt.contractorId === contractor.id && appointmentDate === dateStr;
+    });
 
     // Check if contractor works this day
     const dayOfWeek = new Date(dateStr).getDay();

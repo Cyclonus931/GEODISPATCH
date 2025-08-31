@@ -405,8 +405,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Appointment operations
-  async getAllAppointments(): Promise<Appointment[]> {
-    return await db.select().from(appointments).orderBy(desc(appointments.scheduledDate));
+  async getAllAppointments(): Promise<any[]> {
+    return await db
+      .select({
+        id: appointments.id,
+        scheduledDate: appointments.scheduledDate,
+        startTime: appointments.startTime,
+        endTime: appointments.endTime,
+        status: appointments.status,
+        notes: appointments.notes,
+        salesforceTicketNumber: appointments.salesforceTicketNumber,
+        managerApproval: appointments.managerApproval,
+        travelTimeMinutes: appointments.travelTimeMinutes,
+        createdAt: appointments.createdAt,
+        updatedAt: appointments.updatedAt,
+        settlement: {
+          id: settlements.id,
+          name: settlements.name,
+          nameHebrew: settlements.nameHebrew,
+          address: settlements.address
+        },
+        contractor: {
+          id: contractors.id,
+          name: contractors.name,
+          phone: contractors.phone,
+          email: contractors.email
+        },
+        faultType: {
+          id: faultTypes.id,
+          name: faultTypes.name,
+          nameHebrew: faultTypes.nameHebrew,
+          estimatedDuration: faultTypes.estimatedDuration
+        },
+        createdBy: {
+          id: users.id,
+          username: users.username,
+          fullName: users.fullName
+        }
+      })
+      .from(appointments)
+      .leftJoin(settlements, eq(appointments.settlementId, settlements.id))
+      .leftJoin(contractors, eq(appointments.contractorId, contractors.id))
+      .leftJoin(faultTypes, eq(appointments.faultTypeId, faultTypes.id))
+      .leftJoin(users, eq(appointments.createdById, users.id))
+      .orderBy(desc(appointments.scheduledDate));
   }
 
   async getAppointmentById(id: string): Promise<Appointment | undefined> {
