@@ -405,10 +405,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Appointment operations
-  async getAllAppointments(): Promise<any[]> {
+  async getAllAppointments(): Promise<Appointment[]> {
+    return await db.select().from(appointments).orderBy(desc(appointments.scheduledDate));
+  }
+
+  async getAppointmentsWithDetails(): Promise<any[]> {
     return await db
       .select({
         id: appointments.id,
+        settlementId: appointments.settlementId,
+        contractorId: appointments.contractorId,
+        faultTypeId: appointments.faultTypeId,
         scheduledDate: appointments.scheduledDate,
         startTime: appointments.startTime,
         endTime: appointments.endTime,
@@ -419,29 +426,13 @@ export class DatabaseStorage implements IStorage {
         travelTimeMinutes: appointments.travelTimeMinutes,
         createdAt: appointments.createdAt,
         updatedAt: appointments.updatedAt,
-        settlement: {
-          id: settlements.id,
-          name: settlements.name,
-          nameHebrew: settlements.nameHebrew,
-          address: settlements.address
-        },
-        contractor: {
-          id: contractors.id,
-          name: contractors.name,
-          phone: contractors.phone,
-          email: contractors.email
-        },
-        faultType: {
-          id: faultTypes.id,
-          name: faultTypes.name,
-          nameHebrew: faultTypes.nameHebrew,
-          estimatedDuration: faultTypes.estimatedDuration
-        },
-        createdBy: {
-          id: users.id,
-          username: users.username,
-          fullName: users.fullName
-        }
+        settlementName: settlements.nameHebrew,
+        settlementAddress: settlements.address,
+        contractorName: contractors.name,
+        contractorPhone: contractors.phone,
+        faultTypeName: faultTypes.nameHebrew,
+        faultTypeEstimatedDuration: faultTypes.estimatedDuration,
+        createdByUsername: users.username
       })
       .from(appointments)
       .leftJoin(settlements, eq(appointments.settlementId, settlements.id))

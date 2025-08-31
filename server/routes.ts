@@ -1013,13 +1013,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Appointment routes
   app.get('/api/appointments', isAuthenticated, async (req, res) => {
     try {
-      const { startDate, endDate, contractorId } = req.query;
+      const { startDate, endDate, contractorId, detailed } = req.query;
 
       let appointments;
       if (startDate && endDate) {
         appointments = await storage.getAppointmentsByDateRange(startDate as string, endDate as string);
       } else if (contractorId) {
         appointments = await storage.getAppointmentsByContractor(contractorId as string);
+      } else if (detailed === 'true') {
+        appointments = await storage.getAppointmentsWithDetails();
       } else {
         appointments = await storage.getAllAppointments();
       }
@@ -1144,18 +1146,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get existing appointments for analysis
       const existingAppointments = await storage.getAllAppointments();
 
-      // Use advanced recommendation algorithm
-      const { CoordinationService } = await import('../client/src/services/coordination.ts');
-      
-      const recommendations = await CoordinationService.generateSmartRecommendations(
-        settlementId,
-        faultTypeId,
-        preferredDate,
-        activeContractors,
-        faultType,
-        settlement,
-        existingAppointments
-      );
+      // Generate simple recommendations for now
+      const recommendations = activeContractors
+        .filter(contractor => contractor.regionId === settlement.regionId)
+        .slice(0, 3)
+        .map((contractor, index) => ({
+          id: `rec_${contractor.id}_${Date.now()}_${index}`,
+          contractorId: contractor.id,
+          contractorName: contractor.name,
+          priority: contractor.priority,
+          rating: contractor.rating || 5,
+          proposedDate: preferredDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+          timeSlot: index === 0 ? '08:00-10:00' : index === 1 ? '10:00-12:00' : '14:00-16:00',
+          matchScore: 85 - (index * 10),
+          reasonForRecommendation: `קבלן ${index === 0 ? 'מומלץ' : 'זמין'} באזור`,
+          requiresManagerApproval: false,
+          dayType: 'first_available',
+          workloadUtilization: 60 + (index * 10)
+        }));
 
       // Format recommendations for frontend
       const formattedRecommendations = recommendations.map(rec => ({
