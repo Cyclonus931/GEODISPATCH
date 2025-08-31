@@ -9,6 +9,15 @@ interface Contractor {
   regionId: string;
   maxTravelMinutes: number;
   workingHours: string;
+  proposedDate?: string;
+  proposedTimeSlot?: string;
+  reasonForRecommendation?: string;
+  requiresManagerApproval?: boolean;
+  workloadUtilization?: number;
+  specialties?: string[];
+  estimatedTravelTime?: number;
+  matchScore?: number;
+  isAvailable?: boolean;
 }
 
 interface SmartRecommendationsProps {
@@ -133,38 +142,126 @@ export default function SmartRecommendations({
                 </div>
               </div>
 
-              {/* Available Time Slots */}
-              <div className="mb-3">
-                <p className="text-sm font-medium text-gray-700 mb-2">זמנים זמינים:</p>
-                <div className="flex flex-wrap gap-2">
-                  {timeSlots.map((slot) => (
-                    <Badge key={slot} variant="secondary" className="text-xs">
-                      {slot}
-                    </Badge>
-                  ))}
+              {/* Proposed Date and Time */}
+              {contractor.proposedDate && (
+                <div className="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                  <div className="flex items-center gap-2 mb-2">
+                    <i className="fas fa-calendar-check text-blue-600"></i>
+                    <span className="font-medium text-blue-800">תאריך מוצע</span>
+                  </div>
+                  <div className="flex items-center gap-4 text-sm">
+                    <div className="flex items-center gap-2">
+                      <i className="fas fa-calendar text-blue-600"></i>
+                      <span>{new Date(contractor.proposedDate).toLocaleDateString('he-IL')}</span>
+                    </div>
+                    {contractor.proposedTimeSlot && (
+                      <div className="flex items-center gap-2">
+                        <i className="fas fa-clock text-blue-600"></i>
+                        <span>{contractor.proposedTimeSlot}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Recommendation Reason */}
+              {contractor.reasonForRecommendation && (
+                <div className="mb-3 p-2 bg-gray-50 rounded border">
+                  <div className="flex items-start gap-2">
+                    <i className="fas fa-lightbulb text-yellow-600 mt-1"></i>
+                    <div>
+                      <span className="text-sm font-medium text-gray-700">סיבת ההמלצה:</span>
+                      <p className="text-sm text-gray-600 mt-1">{contractor.reasonForRecommendation}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Manager Approval Required */}
+              {contractor.requiresManagerApproval && (
+                <div className="mb-3 p-2 bg-orange-50 border border-orange-200 rounded">
+                  <div className="flex items-center gap-2">
+                    <i className="fas fa-exclamation-triangle text-orange-600"></i>
+                    <span className="text-sm font-medium text-orange-800">דרוש אישור מנהל</span>
+                  </div>
+                  <p className="text-xs text-orange-700 mt-1">
+                    תיאום זה דורש אישור מנהל בשל חריגה מהקריטריונים הרגילים
+                  </p>
+                </div>
+              )}
+
+              {/* Workload Information */}
+              {contractor.workloadUtilization !== undefined && (
+                <div className="mb-3">
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="text-gray-600">עומס עבודה ביום זה:</span>
+                    <span className="font-medium">{Math.round(contractor.workloadUtilization)}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div 
+                      className={`h-2 rounded-full ${
+                        contractor.workloadUtilization < 60 ? 'bg-green-500' :
+                        contractor.workloadUtilization < 80 ? 'bg-yellow-500' : 'bg-red-500'
+                      }`}
+                      style={{ width: `${Math.min(contractor.workloadUtilization, 100)}%` }}
+                    ></div>
+                  </div>
+                </div>
+              )}
+
+              {/* Available Time Slots - fallback if no specific proposal */}
+              {!contractor.proposedTimeSlot && (
+                <div className="mb-3">
+                  <p className="text-sm font-medium text-gray-700 mb-2">זמנים זמינים:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {timeSlots.map((slot) => (
+                      <Badge key={slot} variant="secondary" className="text-xs">
+                        {slot}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-2">
-                {timeSlots.map((slot) => (
+                {contractor.proposedTimeSlot ? (
                   <Button
-                    key={slot}
-                    onClick={() => onSelectTechnician(contractor, slot)}
+                    onClick={() => onSelectTechnician(contractor, contractor.proposedTimeSlot)}
                     disabled={isLoading}
                     className={`flex-1 text-sm py-2 transition-colors ${
                       isTopRecommendation 
                         ? 'bg-green-600 hover:bg-green-700 text-white' 
                         : 'bg-blue-600 hover:bg-blue-700 text-white'
                     }`}
-                    data-testid={`button-select-contractor-${contractor.id}-${slot}`}
+                    data-testid={`button-select-contractor-${contractor.id}-${contractor.proposedTimeSlot}`}
                   >
                     {isLoading ? (
                       <i className="fas fa-spinner fa-spin"></i>
                     ) : (
-                      <>בחר {slot}</>
+                      <>בחר את ההמלצה</>
                     )}
                   </Button>
-                ))}
+                ) : (
+                  timeSlots.map((slot) => (
+                    <Button
+                      key={slot}
+                      onClick={() => onSelectTechnician(contractor, slot)}
+                      disabled={isLoading}
+                      className={`flex-1 text-sm py-2 transition-colors ${
+                        isTopRecommendation 
+                          ? 'bg-green-600 hover:bg-green-700 text-white' 
+                          : 'bg-blue-600 hover:bg-blue-700 text-white'
+                      }`}
+                      data-testid={`button-select-contractor-${contractor.id}-${slot}`}
+                    >
+                      {isLoading ? (
+                        <i className="fas fa-spinner fa-spin"></i>
+                      ) : (
+                        <>בחר {slot}</>
+                      )}
+                    </Button>
+                  ))
+                )}
               </div>
 
               <Button

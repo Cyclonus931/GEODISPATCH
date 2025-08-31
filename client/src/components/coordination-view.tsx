@@ -44,7 +44,7 @@ export default function CoordinationView() {
   });
 
   const recommendationMutation = useMutation({
-    mutationFn: async (data: { settlementId: string; faultTypeId: string; preferredDate: string }) => {
+    mutationFn: async (data: { settlementId: string; faultTypeId: string; preferredDate?: string }) => {
       const response = await apiRequest('POST', '/api/coordination/recommend', data);
       return response.json();
     },
@@ -98,10 +98,10 @@ export default function CoordinationView() {
   });
 
   const handleFindTechnicians = () => {
-    if (!form.settlementId || !form.faultTypeId || !form.preferredDate) {
+    if (!form.settlementId || !form.faultTypeId) {
       toast({
-        title: "שדות חסרים",
-        description: "אנא מלא את כל השדות הנדרשים",
+        title: "שדות חסרים", 
+        description: "אנא בחר יישוב וסוג תקלה",
         variant: "destructive",
       });
       return;
@@ -110,7 +110,7 @@ export default function CoordinationView() {
     recommendationMutation.mutate({
       settlementId: form.settlementId,
       faultTypeId: form.faultTypeId,
-      preferredDate: form.preferredDate,
+      preferredDate: form.preferredDate || undefined, // Allow empty preferred date
     });
   };
 

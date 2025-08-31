@@ -1079,40 +1079,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Smart coordination endpoint
+  // Advanced smart coordination endpoint
   app.post('/api/coordination/recommend', isAuthenticated, async (req, res) => {
     try {
       const { settlementId, faultTypeId, preferredDate } = req.body;
 
-      // Get available contractors for the preferred date/time
-      const availableContractors = await storage.getAvailableContractors(preferredDate, '08:00', '10:00');
+      // Get all active contractors
+      const allContractors = await storage.getAllContractors();
+      const activeContractors = allContractors.filter(c => c.isActive);
 
-      // Get settlement contractors
-      const settlementContractors = await storage.getSettlementContractors(settlementId);
-
-      // Get fault type to check specialties
+      // Get fault type and settlement details
       const faultType = await storage.getFaultTypeById(faultTypeId);
+      const settlement = await storage.getSettlementById(settlementId);
+      
+      if (!faultType || !settlement) {
+        return res.status(400).json({ message: "Invalid settlement or fault type" });
+      }
 
-      // Simple recommendation algorithm
-      const recommendations = availableContractors
-        .filter(contractor => {
-          // Prefer contractors assigned to this settlement
-          return settlementContractors.some(sc => sc.id === contractor.id);
-        })
-        .sort((a, b) => {
-          // Sort by priority and rating
-          if (a.priority !== b.priority) {
-            const priorityOrder = { high: 3, normal: 2, low: 1 };
-            return (priorityOrder[b.priority as keyof typeof priorityOrder] || 0) -
-                   (priorityOrder[a.priority as keyof typeof priorityOrder] || 0);
-          }
-          return (b.rating || 0) - (a.rating || 0);
-        })
-        .slice(0, 3); // Top 3 recommendations
+      // Get existing appointments for analysis
+      const existingAppointments = await storage.getAllAppointments();
+
+      // Use advanced recommendation algorithm
+      const { CoordinationService } = await import('../client/src/services/coordination.ts');
+      
+      const recommendations = await CoordinationService.generateSmartRecommendations(
+        settlementId,
+        faultTypeId,
+        preferredDate,
+        activeContractors,
+        faultType,
+        settlement,
+        existingAppointments
+      );
+
+      // Format recommendations for frontend
+      const formattedRecommendations = recommendations.map(rec => ({
+        id: rec.contractorId,
+        name: rec.contractorName,
+        priority: rec.priority,
+        rating: rec.rating,
+        regionId: activeContractors.find(c => c.id === rec.contractorId)?.regionId,
+        maxTravelMinutes: 40, // Default travel time
+        workingHours: activeContractors.find(c => c.id === rec.contractorId)?.workingHours || '08:00-17:00',
+        specialties: [], // Will be enhanced when specialties field is added
+        isAvailable: true,
+        estimatedTravelTime: 25, // Could be calculated based on distance
+        matchScore: rec.matchScore,
+        proposedDate: rec.proposedDate,
+        proposedTimeSlot: rec.timeSlot,
+        reasonForRecommendation: rec.reasonForRecommendation,
+        requiresManagerApproval: rec.requiresManagerApproval,
+        dayType: rec.dayType,
+        workloadUtilization: rec.workloadUtilization
+      }));
 
       res.json({
-        recommendations,
-        totalAvailable: availableContractors.length
+        recommendations: formattedRecommendations,
+        totalAvailable: activeContractors.length,
+        algorithmUsed: 'advanced_sla_optimization',
+        slaDeadline: new Date(Date.now() + faultType.slaDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
       });
     } catch (error) {
       console.error("Error generating recommendations:", error);

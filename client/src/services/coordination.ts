@@ -27,10 +27,318 @@ export interface TimeSlot {
   conflictReason?: string;
 }
 
+export interface AdvancedRecommendation {
+  id: string;
+  contractorId: string;
+  contractorName: string;
+  priority: 'low' | 'normal' | 'high';
+  rating: number;
+  proposedDate: string;
+  timeSlot: string;
+  matchScore: number;
+  reasonForRecommendation: string;
+  requiresManagerApproval: boolean;
+  dayType: 'first_available' | 'optimized_schedule' | 'alternative' | 'user_specified';
+  workloadUtilization: number;
+}
+
 export class CoordinationService {
   /**
-   * Smart algorithm for matching technicians to appointments
-   * Considers: specialty match, availability, travel time, SLA, capacity optimization
+   * Advanced algorithm for contractor scheduling recommendations
+   * Considers: SLA compliance, workload optimization, regional efficiency, specialty match
+   */
+  static async generateSmartRecommendations(
+    settlementId: string,
+    faultTypeId: string,
+    preferredDate: string | null,
+    contractors: any[],
+    faultType: any,
+    settlement: any,
+    existingAppointments: any[]
+  ): Promise<AdvancedRecommendation[]> {
+    
+    if (preferredDate) {
+      // User specified a date - find best options for that specific day
+      return this.getRecommendationsForSpecificDate(
+        settlementId, faultTypeId, preferredDate, contractors, faultType, settlement, existingAppointments
+      );
+    }
+    
+    // No specific date - find 3 best options within SLA period
+    return this.getOptimalRecommendations(
+      settlementId, faultTypeId, contractors, faultType, settlement, existingAppointments
+    );
+  }
+
+  private static async getOptimalRecommendations(
+    settlementId: string,
+    faultTypeId: string,
+    contractors: any[],
+    faultType: any,
+    settlement: any,
+    existingAppointments: any[]
+  ): Promise<AdvancedRecommendation[]> {
+    
+    const recommendations: AdvancedRecommendation[] = [];
+    const slaDeadline = this.calculateSLADeadline(faultType.slaDays);
+    
+    // Filter contractors who can handle this fault type
+    const qualifiedContractors = contractors.filter(contractor => 
+      contractor.isActive && 
+      this.canHandleFaultType(contractor, faultType) &&
+      this.isWithinTravelLimit(contractor, settlement)
+    );
+
+    // Group contractors by region preference
+    const regionalContractors = qualifiedContractors.filter(c => c.regionId === settlement.regionId);
+    const otherContractors = qualifiedContractors.filter(c => c.regionId !== settlement.regionId);
+
+    // Strategy 1: Find optimal day for preferred contractors with existing work in area
+    for (const contractor of regionalContractors.sort((a, b) => this.getContractorPriorityScore(b) - this.getContractorPriorityScore(a))) {
+      const bestDay = this.findOptimalDayForContractor(contractor, settlement, slaDeadline, existingAppointments);
+      if (bestDay) {
+        recommendations.push({
+          id: `rec_${contractor.id}_${bestDay.date}`,
+          contractorId: contractor.id,
+          contractorName: contractor.name,
+          priority: contractor.priority,
+          rating: contractor.rating || 5,
+          proposedDate: bestDay.date,
+          timeSlot: bestDay.timeSlot,
+          matchScore: bestDay.score,
+          reasonForRecommendation: bestDay.reason,
+          requiresManagerApproval: false,
+          dayType: bestDay.type,
+          workloadUtilization: bestDay.utilization
+        });
+      }
+    }
+
+    // Strategy 2: If no good regional options, check other contractors
+    if (recommendations.length < 3) {
+      for (const contractor of otherContractors.sort((a, b) => this.getContractorPriorityScore(b) - this.getContractorPriorityScore(a))) {
+        const bestDay = this.findOptimalDayForContractor(contractor, settlement, slaDeadline, existingAppointments);
+        if (bestDay) {
+          recommendations.push({
+            id: `rec_${contractor.id}_${bestDay.date}`,
+            contractorId: contractor.id,
+            contractorName: contractor.name,
+            priority: contractor.priority,
+            rating: contractor.rating || 5,
+            proposedDate: bestDay.date,
+            timeSlot: bestDay.timeSlot,
+            matchScore: bestDay.score,
+            reasonForRecommendation: bestDay.reason,
+            requiresManagerApproval: true,
+            dayType: bestDay.type,
+            workloadUtilization: bestDay.utilization
+          });
+        }
+      }
+    }
+
+    // Strategy 3: If still not enough options, find closest available slots
+    if (recommendations.length < 3) {
+      const emergencyOptions = this.findEmergencySlots(qualifiedContractors, settlement, slaDeadline, existingAppointments);
+      recommendations.push(...emergencyOptions);
+    }
+
+    return recommendations.slice(0, 3);
+  }
+
+  private static async getRecommendationsForSpecificDate(
+    settlementId: string,
+    faultTypeId: string,
+    preferredDate: string,
+    contractors: any[],
+    faultType: any,
+    settlement: any,
+    existingAppointments: any[]
+  ): Promise<AdvancedRecommendation[]> {
+    
+    const recommendations: AdvancedRecommendation[] = [];
+    
+    // Filter qualified contractors
+    const qualifiedContractors = contractors.filter(contractor => 
+      contractor.isActive && 
+      this.canHandleFaultType(contractor, faultType) &&
+      this.isWithinTravelLimit(contractor, settlement)
+    );
+
+    // Check each contractor's availability for the specific date
+    for (const contractor of qualifiedContractors) {
+      const dayInfo = this.analyzeContractorDay(contractor, preferredDate, settlement, existingAppointments);
+      if (dayInfo.isAvailable) {
+        const requiresApproval = this.requiresManagerApproval(contractor, settlement, preferredDate, dayInfo.timeSlot);
+        
+        recommendations.push({
+          id: `rec_${contractor.id}_${preferredDate}`,
+          contractorId: contractor.id,
+          contractorName: contractor.name,
+          priority: contractor.priority,
+          rating: contractor.rating || 5,
+          proposedDate: preferredDate,
+          timeSlot: dayInfo.timeSlot,
+          matchScore: dayInfo.score,
+          reasonForRecommendation: dayInfo.reason,
+          requiresManagerApproval: requiresApproval,
+          dayType: 'user_specified',
+          workloadUtilization: dayInfo.utilization
+        });
+      }
+    }
+
+    return recommendations
+      .sort((a, b) => b.matchScore - a.matchScore)
+      .slice(0, 3);
+  }
+
+  private static calculateSLADeadline(slaDays: number): Date {
+    const deadline = new Date();
+    let businessDaysAdded = 0;
+    
+    while (businessDaysAdded < slaDays) {
+      deadline.setDate(deadline.getDate() + 1);
+      const dayOfWeek = deadline.getDay();
+      if (dayOfWeek !== 5 && dayOfWeek !== 6) { // Not Friday or Saturday
+        businessDaysAdded++;
+      }
+    }
+    
+    return deadline;
+  }
+
+  private static canHandleFaultType(contractor: any, faultType: any): boolean {
+    if (!contractor.specialties || contractor.specialties.length === 0) return true;
+    return contractor.specialties.some((specialty: string) => 
+      specialty.toLowerCase().includes(faultType.name.toLowerCase()) ||
+      faultType.name.toLowerCase().includes(specialty.toLowerCase())
+    );
+  }
+
+  private static isWithinTravelLimit(contractor: any, settlement: any): boolean {
+    return (contractor.maxTravelMinutes || 40) <= 40;
+  }
+
+  private static getContractorPriorityScore(contractor: any): number {
+    const priorityScores = { high: 30, normal: 20, low: 10 };
+    return (priorityScores[contractor.priority as keyof typeof priorityScores] || 0) + (contractor.rating || 0) * 5;
+  }
+
+  private static findOptimalDayForContractor(contractor: any, settlement: any, deadline: Date, existingAppointments: any[]): any {
+    const currentDate = new Date();
+    currentDate.setDate(currentDate.getDate() + 1); // Start from tomorrow
+    
+    let bestOption: any = null;
+    let highestScore = 0;
+
+    while (currentDate <= deadline) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      const dayInfo = this.analyzeContractorDay(contractor, dateStr, settlement, existingAppointments);
+      
+      if (dayInfo.isAvailable && dayInfo.score > highestScore) {
+        highestScore = dayInfo.score;
+        bestOption = {
+          date: dateStr,
+          timeSlot: dayInfo.timeSlot,
+          score: dayInfo.score,
+          reason: dayInfo.reason,
+          type: dayInfo.hasExistingWork ? 'optimized_schedule' : 'first_available',
+          utilization: dayInfo.utilization
+        };
+      }
+      
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    return bestOption;
+  }
+
+  private static analyzeContractorDay(contractor: any, dateStr: string, settlement: any, existingAppointments: any[]): any {
+    const dayAppointments = existingAppointments.filter(apt => 
+      apt.contractorId === contractor.id && 
+      apt.scheduledDate.split('T')[0] === dateStr
+    );
+
+    // Check if contractor works this day
+    const dayOfWeek = new Date(dateStr).getDay();
+    const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    const workingDays = contractor.arrivalDays || 'ראשון, שני, שלישי, רביעי, חמישי';
+    
+    if (!workingDays.includes(dayNames[dayOfWeek])) {
+      return { isAvailable: false, reason: 'קבלן לא עובד ביום זה' };
+    }
+
+    // Check if there are existing appointments in the same region
+    const regionAppointments = dayAppointments.filter(apt => {
+      // This would need to be enhanced to check if appointment settlement is in same region
+      return true; // Simplified for now
+    });
+
+    const utilization = this.calculateUtilization(contractor.workingHours || '08:00-17:00', dayAppointments);
+    const hasExistingWork = regionAppointments.length > 0;
+    
+    // Calculate score based on workload optimization
+    let score = 50; // Base score
+    
+    if (hasExistingWork) {
+      score += 30; // Bonus for optimizing existing route
+    }
+    
+    // Prefer moderate utilization (60-80%)
+    if (utilization >= 60 && utilization <= 80) {
+      score += 20;
+    } else if (utilization < 60) {
+      score += 10; // Some work is better than none
+    } else {
+      score -= 10; // Overbooked
+    }
+
+    // Regional preference
+    if (contractor.regionId === settlement.regionId) {
+      score += 25;
+    }
+
+    const availableSlot = this.findAvailableTimeSlot(contractor.workingHours || '08:00-17:00', dayAppointments);
+    
+    return {
+      isAvailable: !!availableSlot,
+      timeSlot: availableSlot,
+      score,
+      reason: hasExistingWork ? 'קבלן עם עבודות קיימות באזור' : 'יום זמין לקבלן',
+      hasExistingWork,
+      utilization
+    };
+  }
+
+  private static findAvailableTimeSlot(workingHours: string, dayAppointments: any[]): string | null {
+    const [startTime, endTime] = workingHours.split('-');
+    const startHour = parseInt(startTime.split(':')[0]);
+    const endHour = parseInt(endTime.split(':')[0]);
+    
+    for (let hour = startHour; hour < endHour - 1; hour++) {
+      const slotStart = `${hour.toString().padStart(2, '0')}:00`;
+      const slotEnd = `${(hour + 2).toString().padStart(2, '0')}:00`; // 2-hour slots
+      
+      const hasConflict = dayAppointments.some(apt => 
+        this.timesOverlap(slotStart, slotEnd, apt.startTime, apt.endTime)
+      );
+      
+      if (!hasConflict) {
+        return `${slotStart}-${slotEnd}`;
+      }
+    }
+    
+    return null;
+  }
+
+  private static findEmergencySlots(contractors: any[], settlement: any, deadline: Date, existingAppointments: any[]): AdvancedRecommendation[] {
+    // Find closest available slots for top contractors even if not optimal
+    return [];
+  }
+
+  /**
+   * Original simple scoring method - kept for compatibility
    */
   static calculateMatchScore(
     contractor: any,

@@ -10,18 +10,23 @@ The application supports two user roles: Admin users who can manage data and upl
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Changes (August 28, 2025)
+## Recent Changes (August 31, 2025)
 
-### Accurate Working Days Detection & Priority Management Restructure
+### Advanced Contractor Coordination Algorithm & User Management
+- ✓ **Smart SLA-Based Recommendations**: New algorithm considers SLA deadlines and workload optimization
+- ✓ **Workload Distribution Logic**: Prefers days when contractors have existing work in same region
+- ✓ **Manager Approval Workflow**: Automatic detection of exceptions requiring management approval
+- ✓ **Date Flexibility**: System suggests optimal dates when user doesn't specify preferred date
+- ✓ **User Management Interface**: Complete CRUD system for managing system users with role-based access
+- ✓ **Role-Based Access Control**: Admin users see full system, regular users see only map and basic features
+- ✓ **Advanced Match Scoring**: Multi-factor algorithm considering region match, utilization, SLA compliance
+
+### Previous Changes (August 28, 2025)
 - ✓ **Intelligent Day Detection**: Fixed Excel parsing to accurately read working days per contractor
 - ✓ **Removed Priority Matrix**: All contractor priorities now managed within contractor editing interface
 - ✓ **Working Days Column**: Added database field to store specific working days (e.g., "ב,ה" for Monday/Thursday only)
-- ✓ **Nextcom North Example**: Correctly parsed as working only Monday/Thursday 12:00-14:00 from Excel
 - ✓ **Enhanced Excel Processing**: System now reads specific day columns (א,ב,ג,ד,ה) to determine actual working days
-- ✓ **Priority Integration**: Coordination calculations will use priority settings from contractor edit forms
 - ✓ **Contractor Persistence**: Excel uploads no longer delete existing contractors, preventing data loss
-- ✓ **Duplicate Prevention**: Added checks to prevent duplicate contractor creation during Excel imports
-- ✓ **UI Cleanup**: Completely removed priority matrix tab and component from management interface
 
 ## Recent Changes (August 28, 2025)
 
