@@ -20,11 +20,11 @@ export default function ScheduleView() {
   const weekStart = startOfWeek(currentWeek, { weekStartsOn: 0 }); // Start on Sunday
   const weekEnd = addDays(weekStart, 6);
 
-  const { data: appointments = [], isLoading } = useQuery<Appointment[]>({
+  const { data: appointments = [], isLoading } = useQuery<any[]>({
     queryKey: ['/api/appointments', format(weekStart, 'yyyy-MM-dd'), format(weekEnd, 'yyyy-MM-dd')],
     queryFn: ({ queryKey }) => {
       const [base, startDate, endDate] = queryKey;
-      return fetch(`${base}?startDate=${startDate}&endDate=${endDate}`, { 
+      return fetch(`${base}?startDate=${startDate}&endDate=${endDate}&detailed=true`, { 
         credentials: "include" 
       }).then(res => res.json());
     },
@@ -83,7 +83,7 @@ export default function ScheduleView() {
   });
 
   // Group appointments by date and time
-  const appointmentsByDay = appointments.reduce((acc: Record<string, Appointment[]>, appointment: Appointment) => {
+  const appointmentsByDay = appointments.reduce((acc: Record<string, any[]>, appointment: any) => {
     const date = appointment.scheduledDate.split('T')[0];
     if (!acc[date]) acc[date] = [];
     acc[date].push(appointment);
@@ -101,8 +101,16 @@ export default function ScheduleView() {
   ];
 
   const getContractorColor = (contractorId: string) => {
-    const index = contractors.findIndex((c: any) => c.id === contractorId);
-    return contractorColors[index % contractorColors.length] || contractorColors[0];
+    if (!contractorId) return contractorColors[0];
+    // Create a simple hash from contractor ID to ensure consistent colors
+    let hash = 0;
+    for (let i = 0; i < contractorId.length; i++) {
+      const char = contractorId.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32-bit integer
+    }
+    const index = Math.abs(hash) % contractorColors.length;
+    return contractorColors[index];
   };
 
   const getStatusColor = (status: string) => {
@@ -254,11 +262,11 @@ export default function ScheduleView() {
                     
                     {/* Appointment Slots */}
                     <div className="space-y-1">
-                      {dayAppointments.map((appointment: Appointment) => (
+                      {dayAppointments.map((appointment: any) => (
                         <div
                           key={appointment.id}
                           className={`text-xs p-2 rounded border cursor-pointer transition-all hover:transform hover:-translate-y-0.5 hover:shadow-sm ${
-                            getContractorColor(appointment.contractor?.name || '')
+                            getContractorColor(appointment.contractorId)
                           }`}
                           onClick={() => {
                             // Handle appointment click - could open edit modal
@@ -269,10 +277,15 @@ export default function ScheduleView() {
                             <span className="font-medium">{appointment.startTime}</span>
                             <div className={`w-2 h-2 rounded-full ${getStatusColor(appointment.status)}`}></div>
                           </div>
-                          <div className="font-medium">{appointment.contractor?.name}</div>
-                          <div className="text-xs opacity-75">
-                            {appointment.settlement?.nameHebrew} - {appointment.faultType?.nameHebrew}
+                          <div className="font-medium truncate">{appointment.contractorName || 'לא זמין'}</div>
+                          <div className="text-xs opacity-75 truncate">
+                            {appointment.settlementName || 'יישוב לא זמין'} - {appointment.faultTypeName || 'תקלה לא זמינה'}
                           </div>
+                          {appointment.salesforceTicketNumber && (
+                            <div className="text-xs opacity-60 mt-1">
+                              #{appointment.salesforceTicketNumber}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

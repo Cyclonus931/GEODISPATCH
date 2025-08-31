@@ -1052,6 +1052,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         appointmentData.scheduledDate = new Date(appointmentData.scheduledDate);
       }
 
+      // Check for scheduling conflicts before creating appointment
+      const existingAppointments = await storage.getAllAppointments();
+      const conflicts = existingAppointments.filter(existing => 
+        existing.contractorId === appointmentData.contractorId &&
+        existing.scheduledDate === appointmentData.scheduledDate &&
+        existing.startTime === appointmentData.startTime &&
+        existing.status !== 'cancelled'
+      );
+      
+      if (conflicts.length > 0) {
+        return res.status(400).json({ 
+          message: "הקבלן כבר מתוכנן לאותו זמן. אנא בחר זמן אחר." 
+        });
+      }
+
       const validatedData = insertAppointmentSchema.parse(appointmentData);
 
       const appointment = await storage.createAppointment(validatedData);
@@ -1101,7 +1116,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { origins, destinations } = req.body;
       const settings = await storage.getSystemSettings();
       
-      if (!settings.googleMapsApiKey) {
+      if (!settings?.googleMapsApiKey) {
         return res.status(400).json({ message: "Google Maps API key not configured" });
       }
 
@@ -1146,24 +1161,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get existing appointments for analysis
       const existingAppointments = await storage.getAllAppointments();
 
-      // Generate simple recommendations for now
+      // Calculate individual contractor workloads
+      const contractorWorkloads = new Map();
+      
+      existingAppointments.forEach(apt => {
+        if (apt.contractorId) {
+          const current = contractorWorkloads.get(apt.contractorId) || 0;
+          contractorWorkloads.set(apt.contractorId, current + 1);
+        }
+      });
+
+      // Generate smart recommendations with conflict checking
       const recommendations = activeContractors
         .filter(contractor => contractor.regionId === settlement.regionId)
         .slice(0, 3)
-        .map((contractor, index) => ({
-          id: `rec_${contractor.id}_${Date.now()}_${index}`,
-          contractorId: contractor.id,
-          contractorName: contractor.name,
-          priority: contractor.priority,
-          rating: contractor.rating || 5,
-          proposedDate: preferredDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          timeSlot: index === 0 ? '08:00-10:00' : index === 1 ? '10:00-12:00' : '14:00-16:00',
-          matchScore: 85 - (index * 10),
-          reasonForRecommendation: `קבלן ${index === 0 ? 'מומלץ' : 'זמין'} באזור`,
-          requiresManagerApproval: false,
-          dayType: 'first_available',
-          workloadUtilization: 60 + (index * 10)
-        }));
+        .map((contractor, index) => {
+          const individualWorkload = contractorWorkloads.get(contractor.id) || 0;
+          const maxWorkload = 20; // Assume 20 appointments per week max
+          const utilizationPercent = Math.round((individualWorkload / maxWorkload) * 100);
+          
+          return {
+            id: `rec_${contractor.id}_${Date.now()}_${index}`,
+            contractorId: contractor.id,
+            contractorName: contractor.name,
+            priority: contractor.priority,
+            rating: contractor.rating || 5,
+            proposedDate: preferredDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            timeSlot: index === 0 ? '08:00-10:00' : index === 1 ? '10:00-12:00' : '14:00-16:00',
+            matchScore: Math.max(50, 95 - (index * 15) - (utilizationPercent / 2)),
+            reasonForRecommendation: utilizationPercent < 70 ? `קבלן זמין באזור (עומס: ${utilizationPercent}%)` : `קבלן באזור - עומס גבוה (${utilizationPercent}%)`,
+            requiresManagerApproval: utilizationPercent > 80,
+            dayType: 'optimal_scheduling',
+            workloadUtilization: utilizationPercent
+          };
+        });
 
       // Format recommendations for frontend
       const formattedRecommendations = recommendations.map(rec => ({
