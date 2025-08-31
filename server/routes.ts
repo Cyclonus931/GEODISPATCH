@@ -1039,10 +1039,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "User ID not found" });
       }
 
-      const validatedData = insertAppointmentSchema.parse({
+      // Handle date conversion if needed
+      const appointmentData = {
         ...req.body,
         createdById: userId
-      });
+      };
+
+      // Convert scheduledDate to Date object if it's a string
+      if (appointmentData.scheduledDate && typeof appointmentData.scheduledDate === 'string') {
+        appointmentData.scheduledDate = new Date(appointmentData.scheduledDate);
+      }
+
+      const validatedData = insertAppointmentSchema.parse(appointmentData);
 
       const appointment = await storage.createAppointment(validatedData);
 

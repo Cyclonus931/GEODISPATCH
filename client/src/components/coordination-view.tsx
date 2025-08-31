@@ -139,7 +139,7 @@ export default function CoordinationView() {
       settlementId: form.settlementId,
       contractorId: contractor.id,
       faultTypeId: form.faultTypeId,
-      scheduledDate: new Date(appointmentDate).toISOString(),
+      scheduledDate: new Date(appointmentDate),
       startTime,
       endTime,
       notes: form.notes,
