@@ -447,10 +447,36 @@ export class DatabaseStorage implements IStorage {
     return appointment;
   }
 
-  async getAppointmentsByDateRange(startDate: string, endDate: string): Promise<Appointment[]> {
+  async getAppointmentsByDateRange(startDate: string, endDate: string): Promise<any[]> {
     return await db
-      .select()
+      .select({
+        id: appointments.id,
+        settlementId: appointments.settlementId,
+        contractorId: appointments.contractorId,
+        faultTypeId: appointments.faultTypeId,
+        scheduledDate: appointments.scheduledDate,
+        startTime: appointments.startTime,
+        endTime: appointments.endTime,
+        status: appointments.status,
+        notes: appointments.notes,
+        salesforceTicketNumber: appointments.salesforceTicketNumber,
+        managerApproval: appointments.managerApproval,
+        travelTimeMinutes: appointments.travelTimeMinutes,
+        createdAt: appointments.createdAt,
+        updatedAt: appointments.updatedAt,
+        settlementName: settlements.nameHebrew,
+        settlementAddress: settlements.address,
+        contractorName: contractors.name,
+        contractorPhone: contractors.phone,
+        faultTypeName: faultTypes.nameHebrew,
+        faultTypeEstimatedDuration: faultTypes.estimatedDuration,
+        createdByUsername: users.username
+      })
       .from(appointments)
+      .leftJoin(settlements, eq(appointments.settlementId, settlements.id))
+      .leftJoin(contractors, eq(appointments.contractorId, contractors.id))
+      .leftJoin(faultTypes, eq(appointments.faultTypeId, faultTypes.id))
+      .leftJoin(users, eq(appointments.createdById, users.id))
       .where(
         and(
           sql`DATE(${appointments.scheduledDate}) >= ${startDate}`,

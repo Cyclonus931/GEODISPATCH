@@ -24,7 +24,7 @@ export default function ScheduleView() {
     queryKey: ['/api/appointments', format(weekStart, 'yyyy-MM-dd'), format(weekEnd, 'yyyy-MM-dd')],
     queryFn: ({ queryKey }) => {
       const [base, startDate, endDate] = queryKey;
-      return fetch(`${base}?startDate=${startDate}&endDate=${endDate}&detailed=true`, { 
+      return fetch(`${base}?startDate=${startDate}&endDate=${endDate}`, { 
         credentials: "include" 
       }).then(res => res.json());
     },
@@ -100,12 +100,12 @@ export default function ScheduleView() {
     'bg-indigo-100 text-indigo-800 border-indigo-200',
   ];
 
-  const getContractorColor = (contractorId: string) => {
-    if (!contractorId) return contractorColors[0];
-    // Create a simple hash from contractor ID to ensure consistent colors
+  const getContractorColor = (contractorName: string) => {
+    if (!contractorName) return contractorColors[0];
+    // Create a simple hash from contractor name to ensure consistent colors
     let hash = 0;
-    for (let i = 0; i < contractorId.length; i++) {
-      const char = contractorId.charCodeAt(i);
+    for (let i = 0; i < contractorName.length; i++) {
+      const char = contractorName.charCodeAt(i);
       hash = ((hash << 5) - hash) + char;
       hash = hash & hash; // Convert to 32-bit integer
     }
@@ -266,7 +266,7 @@ export default function ScheduleView() {
                         <div
                           key={appointment.id}
                           className={`text-xs p-2 rounded border cursor-pointer transition-all hover:transform hover:-translate-y-0.5 hover:shadow-sm ${
-                            getContractorColor(appointment.contractorId)
+                            getContractorColor(appointment.contractorName || '')
                           }`}
                           onClick={() => {
                             // Handle appointment click - could open edit modal

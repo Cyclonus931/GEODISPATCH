@@ -1054,12 +1054,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check for scheduling conflicts before creating appointment
       const existingAppointments = await storage.getAllAppointments();
-      const conflicts = existingAppointments.filter(existing => 
-        existing.contractorId === appointmentData.contractorId &&
-        existing.scheduledDate === appointmentData.scheduledDate &&
-        existing.startTime === appointmentData.startTime &&
-        existing.status !== 'cancelled'
-      );
+      const appointmentDate = appointmentData.scheduledDate instanceof Date 
+        ? appointmentData.scheduledDate.toISOString().split('T')[0]
+        : appointmentData.scheduledDate;
+      
+      const conflicts = existingAppointments.filter(existing => {
+        const existingDate = existing.scheduledDate instanceof Date 
+          ? existing.scheduledDate.toISOString().split('T')[0]
+          : existing.scheduledDate;
+        
+        return existing.contractorId === appointmentData.contractorId &&
+               existingDate === appointmentDate &&
+               existing.startTime === appointmentData.startTime &&
+               existing.status !== 'cancelled';
+      });
       
       if (conflicts.length > 0) {
         return res.status(400).json({ 
