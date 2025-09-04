@@ -300,13 +300,21 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
               </div>
             </div>
 
-            {/* Route Map */}
-            <RouteMap 
-              route={route.route}
-              originName={route.originName}
-              destinationName={route.destinationName}
-              className="w-full h-64"
-            />
+            {/* Route Summary */}
+            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <div className="text-center">
+                <div className="text-blue-800 font-medium mb-2">
+                  <i className="fas fa-route mr-2"></i>
+                  מסלול מחושב בהצלחה
+                </div>
+                <div className="text-sm text-blue-600">
+                  מ{route.originName} ל{route.destinationName}
+                </div>
+                <div className="text-xs text-blue-500 mt-1">
+                  מרחק: {route.route.distance} | זמן נסיעה: {route.route.duration}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </CardContent>
