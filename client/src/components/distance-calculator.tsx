@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import RouteMap from "./route-map";
 
 interface Settlement {
   id: string;
@@ -22,6 +23,27 @@ interface DistanceResult {
   distance: string;
   duration: string;
   status: string;
+  originName?: string;
+  destinationName?: string;
+}
+
+interface RouteResult {
+  route: {
+    overview_polyline: string;
+    distance: string;
+    duration: string;
+    start_address: string;
+    end_address: string;
+    steps: Array<{
+      distance: string;
+      duration: string;
+      instructions: string;
+      polyline: string;
+    }>;
+  };
+  status: string;
+  originName: string;
+  destinationName: string;
 }
 
 export default function DistanceCalculator({ settlements }: DistanceCalculatorProps) {
@@ -29,6 +51,8 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
   const [origin, setOrigin] = useState<string>("");
   const [destination, setDestination] = useState<string>("");
   const [result, setResult] = useState<DistanceResult | null>(null);
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [showMap, setShowMap] = useState<boolean>(false);
   const { toast } = useToast();
 
   const calculateMutation = useMutation({
@@ -56,6 +80,32 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
     },
   });
 
+  const routeMutation = useMutation({
+    mutationFn: async ({ origin, destination }: { origin: string; destination: string }) => {
+      const response = await apiRequest('POST', '/api/route/calculate', {
+        origin,
+        destination
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setRoute(data);
+      setShowMap(true);
+      toast({
+        title: "מסלול חושב בהצלחה",
+        description: "המסלול מוצג על המפה",
+        variant: "default",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "שגיאה בחישוב המסלול",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCalculate = () => {
     if (!origin || !destination) {
       toast({
@@ -76,6 +126,28 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
     }
 
     calculateMutation.mutate({ origin, destination });
+  };
+
+  const handleCalculateRoute = () => {
+    if (!origin || !destination) {
+      toast({
+        title: "שדות חסרים",
+        description: "אנא בחר יישוב מקור ויישוב יעד",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (origin === destination) {
+      toast({
+        title: "בחירה לא תקינה",
+        description: "יישוב המקור והיעד חייבים להיות שונים",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    routeMutation.mutate({ origin, destination });
   };
 
   // Only show for admin users since it requires Google Maps API
@@ -124,24 +196,45 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
           </Select>
         </div>
 
-        <Button
-          onClick={handleCalculate}
-          disabled={calculateMutation.isPending || !origin || !destination}
-          className="w-full bg-green-600 hover:bg-green-700"
-          data-testid="button-calculate-distance"
-        >
-          {calculateMutation.isPending ? (
-            <>
-              <i className="fas fa-spinner fa-spin mr-2"></i>
-              מחשב...
-            </>
-          ) : (
-            <>
-              <i className="fas fa-calculator mr-2"></i>
-              חשב מרחק
-            </>
-          )}
-        </Button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <Button
+            onClick={handleCalculate}
+            disabled={calculateMutation.isPending || !origin || !destination}
+            className="bg-green-600 hover:bg-green-700"
+            data-testid="button-calculate-distance"
+          >
+            {calculateMutation.isPending ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                מחשב...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-calculator mr-2"></i>
+                חשב מרחק
+              </>
+            )}
+          </Button>
+
+          <Button
+            onClick={handleCalculateRoute}
+            disabled={routeMutation.isPending || !origin || !destination}
+            className="bg-blue-600 hover:bg-blue-700"
+            data-testid="button-calculate-route"
+          >
+            {routeMutation.isPending ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                מחשב מסלול...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-route mr-2"></i>
+                הצג מסלול
+              </>
+            )}
+          </Button>
+        </div>
 
         {/* Distance Results */}
         {result && (
@@ -163,6 +256,57 @@ export default function DistanceCalculator({ settlements }: DistanceCalculatorPr
                 </Badge>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Route Map */}
+        {showMap && route && (
+          <div className="p-4 bg-gray-50 rounded-lg">
+            <div className="flex justify-between items-center mb-3">
+              <h4 className="font-medium text-gray-800">מסלול הנסיעה</h4>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowMap(false)}
+                data-testid="button-close-map"
+              >
+                <i className="fas fa-times mr-1"></i>
+                סגור מפה
+              </Button>
+            </div>
+            
+            <div className="space-y-2 mb-4">
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700">מקור:</span>
+                <span className="text-blue-600 font-medium">{route.originName}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700">יעד:</span>
+                <span className="text-green-600 font-medium">{route.destinationName}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700">מרחק:</span>
+                <Badge variant="outline" className="text-blue-600 border-blue-200">
+                  <i className="fas fa-road mr-1"></i>
+                  {route.route.distance}
+                </Badge>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700">זמן נסיעה:</span>
+                <Badge variant="outline" className="text-green-600 border-green-200">
+                  <i className="fas fa-clock mr-1"></i>
+                  {route.route.duration}
+                </Badge>
+              </div>
+            </div>
+
+            {/* Route Map */}
+            <RouteMap 
+              route={route.route}
+              originName={route.originName}
+              destinationName={route.destinationName}
+              className="w-full h-64"
+            />
           </div>
         )}
       </CardContent>

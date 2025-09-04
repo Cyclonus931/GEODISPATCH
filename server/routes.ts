@@ -1241,17 +1241,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/distance/calculate', isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { origin, destination } = req.body;
+      
+      // Get system settings for Google Maps API key
+      const settings = await storage.getSystemSettings();
+      
+      if (!settings?.googleMapsApiKey) {
+        return res.status(400).json({ message: "Google Maps API key not configured" });
+      }
 
-      // This would integrate with Google Maps Directions API
-      // For now, return a mock response
-      res.json({
-        distance: "45 ק\"מ",
-        duration: "35 דקות",
-        status: "OK"
-      });
+      // Get settlement data for origin and destination
+      const settlements = await storage.getAllSettlements();
+      const originSettlement = settlements.find((s: any) => s.id === origin);
+      const destinationSettlement = settlements.find((s: any) => s.id === destination);
+      
+      if (!originSettlement || !destinationSettlement) {
+        return res.status(400).json({ message: "Settlement not found" });
+      }
+
+      // Call Google Maps Distance Matrix API using coordinates
+      const googleUrl = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originSettlement.latitude},${originSettlement.longitude}&destinations=${destinationSettlement.latitude},${destinationSettlement.longitude}&key=${settings.googleMapsApiKey}&language=he&units=metric`;
+      
+      const response = await fetch(googleUrl);
+      const data = await response.json();
+      
+      if (data.status === 'OK' && data.rows[0]?.elements[0]?.status === 'OK') {
+        const element = data.rows[0].elements[0];
+        
+        res.json({
+          distance: element.distance.text,
+          duration: element.duration.text,
+          status: "OK",
+          originName: originSettlement.nameHebrew || originSettlement.name,
+          destinationName: destinationSettlement.nameHebrew || destinationSettlement.name
+        });
+      } else {
+        console.error("Google Maps API error:", data);
+        res.status(500).json({ message: "Distance calculation failed" });
+      }
     } catch (error) {
       console.error("Error calculating distance:", error);
       res.status(500).json({ message: "Failed to calculate distance" });
+    }
+  });
+
+  // Route calculation endpoint (Admin only - requires Google Maps API)
+  app.post('/api/route/calculate', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { origin, destination } = req.body;
+      
+      // Get system settings for Google Maps API key
+      const settings = await storage.getSystemSettings();
+      
+      if (!settings?.googleMapsApiKey) {
+        return res.status(400).json({ message: "Google Maps API key not configured" });
+      }
+
+      // Get settlement data for origin and destination
+      const settlements = await storage.getAllSettlements();
+      const originSettlement = settlements.find((s: any) => s.id === origin);
+      const destinationSettlement = settlements.find((s: any) => s.id === destination);
+      
+      if (!originSettlement || !destinationSettlement) {
+        return res.status(400).json({ message: "Settlement not found" });
+      }
+
+      // Call Google Maps Directions API using coordinates
+      const googleUrl = `https://maps.googleapis.com/maps/api/directions/json?origin=${originSettlement.latitude},${originSettlement.longitude}&destination=${destinationSettlement.latitude},${destinationSettlement.longitude}&key=${settings.googleMapsApiKey}&language=he&units=metric`;
+      
+      const response = await fetch(googleUrl);
+      const data = await response.json();
+      
+      if (data.status === 'OK' && data.routes.length > 0) {
+        const route = data.routes[0];
+        const leg = route.legs[0];
+        
+        res.json({
+          route: {
+            overview_polyline: route.overview_polyline.points,
+            distance: leg.distance.text,
+            duration: leg.duration.text,
+            start_address: leg.start_address,
+            end_address: leg.end_address,
+            steps: leg.steps.map((step: any) => ({
+              distance: step.distance.text,
+              duration: step.duration.text,
+              instructions: step.html_instructions,
+              polyline: step.polyline.points
+            }))
+          },
+          status: "OK",
+          originName: originSettlement.nameHebrew || originSettlement.name,
+          destinationName: destinationSettlement.nameHebrew || destinationSettlement.name
+        });
+      } else {
+        console.error("Google Maps Directions API error:", data);
+        res.status(500).json({ message: "Route calculation failed" });
+      }
+    } catch (error) {
+      console.error("Error calculating route:", error);
+      res.status(500).json({ message: "Failed to calculate route" });
     }
   });
 
