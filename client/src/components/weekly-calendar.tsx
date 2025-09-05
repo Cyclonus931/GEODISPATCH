@@ -65,9 +65,14 @@ export default function WeeklyCalendar({ appointments, contractors, onAppointmen
   const appointmentsByDate = useMemo(() => {
     const grouped: Record<string, Appointment[]> = {};
     filteredAppointments.forEach(apt => {
-      const dateKey = format(parseISO(apt.date), 'yyyy-MM-dd');
-      if (!grouped[dateKey]) grouped[dateKey] = [];
-      grouped[dateKey].push(apt);
+      if (!apt.date) return; // Skip appointments without date
+      try {
+        const dateKey = format(parseISO(apt.date), 'yyyy-MM-dd');
+        if (!grouped[dateKey]) grouped[dateKey] = [];
+        grouped[dateKey].push(apt);
+      } catch (error) {
+        console.warn('Invalid date format for appointment:', apt.date);
+      }
     });
     return grouped;
   }, [filteredAppointments]);
