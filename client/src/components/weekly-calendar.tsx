@@ -74,6 +74,10 @@ export default function WeeklyCalendar({ appointments, contractors, onAppointmen
 
   // Calculate appointment position and height
   const getAppointmentStyle = (appointment: Appointment) => {
+    if (!appointment.startTime || !appointment.endTime) {
+      return { top: '0px', height: '30px', backgroundColor: '#f3f4f6', borderLeft: '4px solid #9ca3af' };
+    }
+    
     const startHour = parseInt(appointment.startTime.split(':')[0]);
     const startMinute = parseInt(appointment.startTime.split(':')[1]);
     const endHour = parseInt(appointment.endTime.split(':')[0]);
